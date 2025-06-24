@@ -8,20 +8,20 @@
 
 class Bus {
 private:
-    ROM *const rom;
-    RAM *const ram;
-    UART *const uart;
+    static ROM *rom;
+    static RAM *ram;
+    static UART *uart;
 
 public:
     Bus();
 
     void init(const char *filename);
 
-    uint64_t read(const uint64_t addr, const uint8_t size,
-                  uint64_t *values) const;
+    static uint64_t read(const uint64_t addr, const uint8_t size,
+                         uint64_t *values);
 
-    uint64_t write(const uint64_t addr, const uint8_t size,
-                   const uint64_t values);
+    static uint64_t write(const uint64_t addr, const uint8_t size,
+                          const uint64_t values);
 
     ~Bus();
 };
