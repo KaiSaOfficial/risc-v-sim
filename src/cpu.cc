@@ -70,7 +70,7 @@ inline void Cpu::decode_operand(uint32_t instruction, uint32_t *rd,
 
             *imm = *imm & 0x0fff;
 
-            if (*imm & 0x0700) {
+            if (*imm & 0x0800) {
                 *imm |= 0xffff'f000;
             }
 
@@ -80,13 +80,12 @@ inline void Cpu::decode_operand(uint32_t instruction, uint32_t *rd,
             *imm = ((((instruction >> 12) & 0xff) << 11) |
                     (((instruction >> 20) & 0x01) << 10) |
                     ((instruction >> 21) & 0x3'ff) |
-                    (((instruction >> 31) & 0x01) << 19))
-                   << 1;
+                    (((instruction >> 31) & 0x01) << 19));
 
-            *imm = *imm & 0x1f'ffff;
+            *imm = *imm << 1;
 
-            if (*imm & 0x10'000) {
-                *imm |= 0xffe0'0000;
+            if (*imm & 0x0010'0000) {
+                *imm |= 0xfff00000;
             }
 
             break;
@@ -94,14 +93,13 @@ inline void Cpu::decode_operand(uint32_t instruction, uint32_t *rd,
         case TYPE_B: {
             *src1 = this->reg[rs1];
             *src2 = this->reg[rs2];
-            *imm = (((((instruction >> 7) & 0x03) << 10) |
-                     ((instruction >> 8) & 0x0f) |
-                     (((instruction >> 25) & 0x3f) << 4) |
-                     (((instruction >> 31) & 0x01) << 11))
-                    << 1);
+            *imm = ((((instruction >> 7) & 0x01) << 10) |
+                    ((instruction >> 8) & 0x0f) |
+                    (((instruction >> 25) & 0x3f) << 4) |
+                    (((instruction >> 31) & 0x01) << 11));
 
             // B 13-bits
-            *imm = *imm & 0x1fff;
+            *imm = *imm << 1;
 
             if (*imm & 0x1000) {
                 *imm |= 0xffff'e000;
@@ -147,15 +145,12 @@ void Cpu::decode_exec(const uint32_t ins) {
     INSTPAT("??????? ????? ????? 100 ????? 00000 11", lbu, I,
             uint64_t tmp = 0x0000'0000;
             Mr(src1 + imm, 8, &tmp); R(rd) = (tmp & 0xffff'ffff));
-    INSTPAT("??????? ????? ????? 000 ????? 00000 11", lb, I,
-            uint64_t tmp = 0x0000'0000;
-            Mr(src1 + imm, 8, &tmp); R(rd) = (tmp & 0x0000'00ff));
-    INSTPAT("??????? ????? ????? 001 ????? 00000 11", lh, I,
-            uint64_t tmp = 0x0000'0000;
-            Mr(src1 + imm, 16, &tmp); R(rd) = (tmp & 0x0000'ffff));
-    INSTPAT("??????? ????? ????? 101 ????? 00000 11", lhu, I,
-            uint64_t tmp = 0x0000'0000;
-            Mr(src1 + imm, 8, &tmp); R(rd) = tmp);
+    INSTPAT("??????? ????? ????? 000 ????? 00000 11", lb, I, uint64_t tmp = 0;
+            Mr(src1 + imm, 8, &tmp); R(rd) = (int32_t)(int8_t)(tmp & 0xff));
+    INSTPAT("??????? ????? ????? 001 ????? 00000 11", lh, I, uint64_t tmp = 0;
+            Mr(src1 + imm, 16, &tmp); R(rd) = (int32_t)(int16_t)(tmp & 0xffff));
+    INSTPAT("??????? ????? ????? 101 ????? 00000 11", lhu, I, uint64_t tmp = 0;
+            Mr(src1 + imm, 16, &tmp); R(rd) = (tmp & 0xffff));
     INSTPAT("??????? ????? ????? 111 ????? 00100 11", andi, I,
             R(rd) = imm & src1);
     INSTPAT("??????? ????? ????? 000 ????? 01000 11", sb, S,
@@ -178,7 +173,7 @@ void Cpu::decode_exec(const uint32_t ins) {
             R(rd) = (src1 >> 31) << (32 - imm) | (src1 >> imm));
     INSTPAT("0000000 ????? ????? 101 ????? 00100 11", srli, I,
             R(rd) = src1 >> imm);
-    INSTPAT("0000000 ????? ????? 001 ????? 00100 11", elli, I,
+    INSTPAT("0000000 ????? ????? 001 ????? 00100 11", slli, I,
             R(rd) = src1 << imm);
     INSTPAT("??????? ????? ????? 000 ????? 11001 11", ret, I,
             R(rd) = this->pc + 4;
@@ -196,7 +191,7 @@ void Cpu::decode_exec(const uint32_t ins) {
     INSTPAT("??????? ????? ????? 001 ????? 11000 11", bne, B,
             dnpc += src1 != src2 ? imm - 4 : 0;);
     INSTPAT("0100000 ????? ????? 101 ????? 01100 11", sra, R,
-            R(rd) = (src1 >> 31) << (32 - imm) | (src1 >> src2));
+            R(rd) = (int32_t)src1 >> (src2 & 0x1f));
     INSTPAT("0000000 ????? ????? 101 ????? 01100 11", srl, R,
             R(rd) = src1 >> src2);
     INSTPAT("0000001 ????? ????? 110 ????? 01100 11", rem, R,
