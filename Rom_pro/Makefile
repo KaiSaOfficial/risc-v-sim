@@ -10,8 +10,8 @@ SRCS_ASM = \
 
 SRCS_C = \
 	kernel.c \
+	uart.c \
 	printf.c \
-	uart.c
 
 OBJS = $(SRCS_ASM:.S=.o)
 OBJS += $(SRCS_C:.c=.o)
@@ -21,7 +21,7 @@ all: os.elf
 
 # start.o must be the first in dependency!
 os.elf: ${OBJS}
-	${CC} ${CFLAGS} -o os.elf  $^
+	${CC} ${CFLAGS} -Ttext 0x08000000 -o os.elf $^
 	${OBJCOPY} -O binary os.elf os.bin
 
 %.o : %.c
