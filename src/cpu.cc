@@ -248,5 +248,7 @@ void Cpu::debug_reg(void) const { reg_display(this->reg); }
 
 Cpu::~Cpu() {
     delete bus;
+    delete icache;
+
     delete[] reg;
 }
