@@ -2,8 +2,10 @@
 #include "utils.h"
 #include "debug.h"
 
-extern uint32_t hits;
-extern uint32_t misses;
+extern uint32_t I_Cache_Hits;
+extern uint32_t I_Cache_Misses;
+extern uint32_t D_Cache_Hits;
+extern uint32_t D_Cache_Misses;
 
 int main(int argc, const char *argv[]) {
     // if (argc < 2) {
@@ -22,7 +24,7 @@ int main(int argc, const char *argv[]) {
     }
 
     cpu.debug_reg();
-    Log("hits: %u, misses: %u", hits, misses);
-
+    Log("Ins. Cache Hits: %u, Misses: %u", I_Cache_Hits, I_Cache_Misses);
+    Log("Data Cache Hits: %u, Misses: %u", D_Cache_Hits, D_Cache_Misses);
     return 0;
 }

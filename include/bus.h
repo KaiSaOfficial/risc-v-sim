@@ -3,13 +3,13 @@
 
 #include "./device/device.h"
 #include "./device/mem.h"
-#include "./device/ram.h"
 #include "./device/uart.h"
+#include "cache.h"
 
 class Bus {
 private:
     static ROM *rom;
-    static RAM *ram;
+    static D_Cache *dcache;
     static UART *uart;
 
 public:

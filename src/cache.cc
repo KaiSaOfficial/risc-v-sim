@@ -6,8 +6,12 @@
 #include "cache.h"
 #include "debug.h"
 
-uint32_t hits = 0;
-uint32_t misses = 0;
+RAM *D_Cache::ram = nullptr;
+
+uint32_t I_Cache_Hits = 0;
+uint32_t I_Cache_Misses = 0;
+uint32_t D_Cache_Hits = 0;
+uint32_t D_Cache_Misses = 0;
 
 I_Cache::I_Cache(void) : CACHE_MEM(new CacheLine[CACHE_LINE_NUM]) {
     assert(this->CACHE_MEM != nullptr);
@@ -23,11 +27,12 @@ I_Cache::I_Cache(void) : CACHE_MEM(new CacheLine[CACHE_LINE_NUM]) {
         this->CACHE_MEM + CACHE_LINE_NUM);
 }
 
-inline void I_Cache::icache_load_line_from_ram(uint32_t addr, uint32_t index) {
+inline void I_Cache::icache_load_line_from_rom(uint32_t addr, uint32_t index) {
     uint32_t line_start_addr = addr & ~(CACHE_LINE_SIZE - 1); // 对齐到行首
     for (uint8_t i = 0; i < CACHE_LINE_SIZE; i++) {
         uint64_t value = 0x0000'0000;
-        if ((line_start_addr + i) < RAM_Base + RAM_Size) {
+        if ((line_start_addr + i) >= FLASH_Base &&
+            (line_start_addr + i) < FLASH_Base + FLASH_Size) {
             Bus::read(line_start_addr + i, 8, &value);
             this->CACHE_MEM[index].data[i] = value;
         }
@@ -43,12 +48,12 @@ void I_Cache::fetch_instruction(uint32_t addr, uint32_t *instruction) {
 
     if (line->valid && line->tag == tag) {
         // Cache Hit!
-        hits++;
+        I_Cache_Hits++;
     } else {
         // Cache Miss!
-        misses++;
+        I_Cache_Misses++;
         // 从内存加载数据到缓存行
-        icache_load_line_from_ram(addr, index);
+        icache_load_line_from_rom(addr, index);
         // 更新标记和有效位
         line->tag = tag;
         line->valid = true;
@@ -58,3 +63,129 @@ void I_Cache::fetch_instruction(uint32_t addr, uint32_t *instruction) {
 }
 
 I_Cache::~I_Cache(void) { delete[] CACHE_MEM; }
+
+D_Cache::D_Cache(void) : CACHE_MEM(new CacheLine[CACHE_LINE_NUM]) {
+    assert(this->CACHE_MEM != nullptr);
+    ram = new RAM();
+
+    for (uint8_t i = 0; i < CACHE_LINE_NUM; i++) {
+        this->CACHE_MEM[i].tag = 0x0000'0000;
+        this->CACHE_MEM[i].valid = false;
+        this->CACHE_MEM[i].dirty = false;
+        memset(this->CACHE_MEM[i].data, 0x00, CACHE_LINE_SIZE);
+    }
+
+    Log("D_cache area [%p, %p]", this->CACHE_MEM,
+        this->CACHE_MEM + CACHE_LINE_NUM);
+}
+
+inline void D_Cache::dcache_write_back_to_ram(uint32_t old_tag,
+                                              uint32_t index) {
+    uint32_t line_start_addr =
+        (old_tag << (CACHE_LINE_OFFSET_BITS + CACHE_INDEX_BITS)) |
+        (index << CACHE_LINE_OFFSET_BITS);
+
+    for (uint8_t i = 0; i < CACHE_LINE_SIZE; i++) {
+        if ((line_start_addr + i) >= RAM_Base &&
+            (line_start_addr + i) < RAM_Base + RAM_Size) {
+            ram->write(line_start_addr + i, 8, this->CACHE_MEM[index].data[i]);
+        }
+    }
+}
+
+inline void D_Cache::dcache_load_line_from_ram(uint32_t addr, uint32_t index) {
+    uint32_t line_start_addr = addr & ~(CACHE_LINE_SIZE - 1); // 对齐到行首
+
+    uint64_t value = 0x0000'0000;
+    for (uint8_t i = 0; i < CACHE_LINE_SIZE; i++) {
+        if ((line_start_addr + i) >= RAM_Base &&
+            (line_start_addr + i) < RAM_Base + RAM_Size) {
+            ram->read(line_start_addr + i, 8, &value);
+            this->CACHE_MEM[index].data[i] = value;
+        }
+    }
+}
+
+uint64_t D_Cache::D_cache_read(uint32_t addr, uint8_t size, uint64_t *values) {
+    uint32_t offset = addr & CACHE_OFFSET_MASK;
+    uint32_t index = (addr >> CACHE_LINE_OFFSET_BITS) & (CACHE_LINE_NUM - 1);
+    uint32_t tag = addr >> (CACHE_LINE_OFFSET_BITS + CACHE_INDEX_BITS);
+
+    CacheLine *line = &(this->CACHE_MEM[index]);
+
+    if (!line->valid || line->tag != tag) { // Cache Miss
+        D_Cache_Misses++;
+
+        // **写回策略**: 如果替换的行是脏的，先写回内存
+        if (line->valid && line->dirty) {
+            dcache_write_back_to_ram(line->tag, index);
+        }
+
+        // 从内存加载新行
+        dcache_load_line_from_ram(addr, index);
+        line->tag = tag;
+        line->valid = true;
+        line->dirty = false; // 新加载的行是干净的
+    } else {                 // Cache Hit
+        D_Cache_Hits++;
+    }
+
+    // 从缓存行读取数据
+    uint32_t data = 0;
+
+    if (size == 32) {
+        data = *(uint32_t *)(line->data + offset);
+    } else if (size == 16) {
+        data = *(uint16_t *)(line->data + offset);
+    } else if (size == 8) {
+        data = *(uint8_t *)(line->data + offset);
+    }
+
+    *values = data;
+
+    return OK;
+}
+
+uint64_t D_Cache::D_cache_write(uint32_t addr, uint8_t size,
+                                const uint64_t values) {
+    uint32_t offset = addr & CACHE_OFFSET_MASK;
+    uint32_t index = (addr >> CACHE_LINE_OFFSET_BITS) & (CACHE_LINE_NUM - 1);
+    uint32_t tag = addr >> (CACHE_LINE_OFFSET_BITS + CACHE_INDEX_BITS);
+
+    CacheLine *line = &(this->CACHE_MEM[index]);
+
+    if (!line->valid || line->tag != tag) { // Cache Miss
+        D_Cache_Misses++;
+
+        // **写回策略**: 如果替换的行是脏的，先写回内存
+        if (line->valid && line->dirty) {
+            dcache_write_back_to_ram(line->tag, index);
+        }
+
+        // 从内存加载新行
+        dcache_load_line_from_ram(addr, index);
+        line->tag = tag;
+        line->valid = true;
+        line->dirty = true; // 新加载的行是脏的
+    } else {                // Cache Hit
+        D_Cache_Hits++;
+        line->dirty = true; // 标记为脏
+    }
+
+    uint32_t data = (uint32_t)values;
+    // 将数据写入缓存行
+    if (size == 32) {
+        *(uint32_t *)(line->data + offset) = data;
+    } else if (size == 16) {
+        *(uint16_t *)(line->data + offset) = data;
+    } else if (size == 8) {
+        *(uint8_t *)(line->data + offset) = data;
+    }
+
+    return OK;
+}
+
+D_Cache::~D_Cache(void) {
+    delete[] CACHE_MEM;
+    delete ram;
+}
