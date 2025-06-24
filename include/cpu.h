@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include "utils.h"
+#include "cache.h"
 #include "bus.h"
 #include "register.h"
 
@@ -10,6 +11,7 @@ class Cpu {
 private:
     // Bus file
     Bus *const bus;
+    I_Cache *const icache;
 
     // Register Files
     uint32_t *const reg;

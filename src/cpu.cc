@@ -1,6 +1,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "cache.h"
 #include "utils.h"
 #include "cpu.h"
 #include "inst.h"
@@ -13,7 +14,7 @@ void set_nemu_state(Cpu *cpu, CPU_State state, uint32_t pc, uint32_t halt_ret) {
     cpu->state.halt_ret = halt_ret;
 }
 
-Cpu::Cpu(void) : bus(new Bus), reg(new uint32_t[32]) {
+Cpu::Cpu(void) : bus(new Bus), icache(new I_Cache), reg(new uint32_t[32]) {
     assert(this->reg != nullptr);
 
     memset((void *)(this->reg), 0x0000'0000, 32);
@@ -34,12 +35,7 @@ void Cpu::cpu_init(const char *filename) {
     set_nemu_state(this, CPU_RUNNING, 0x0800'0000, 0x8000'0000);
 }
 
-void Cpu::ifetch(uint32_t *ins) {
-    uint64_t op = 0x0000'0000'0000'0000;
-    bus->read(this->pc, 32, &op);
-
-    *ins = op & 0xffff'ffff;
-}
+void Cpu::ifetch(uint32_t *ins) { icache->fetch_instruction(pc, ins); }
 
 inline void Cpu::decode_operand(uint32_t instruction, uint32_t *rd,
                                 uint32_t *src1, uint32_t *src2, uint32_t *imm,

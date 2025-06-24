@@ -3,3 +3,5 @@
 build/
 xmake-build/
 xbuild
+Rom_pro/os.bin
+Rom_pro/os.elf
