@@ -23,7 +23,7 @@ I_Cache::I_Cache(void) : CACHE_MEM(new CacheLine[CACHE_LINE_NUM]) {
         this->CACHE_MEM + CACHE_LINE_NUM);
 }
 
-void I_Cache::icache_load_line_from_ram(uint32_t addr, int index) {
+inline void I_Cache::icache_load_line_from_ram(uint32_t addr, uint32_t index) {
     uint32_t line_start_addr = addr & ~(CACHE_LINE_SIZE - 1); // 对齐到行首
     for (uint8_t i = 0; i < CACHE_LINE_SIZE; i++) {
         uint64_t value = 0x0000'0000;
@@ -56,3 +56,5 @@ void I_Cache::fetch_instruction(uint32_t addr, uint32_t *instruction) {
 
     *instruction = *(uint32_t *)(line->data + offset);
 }
+
+I_Cache::~I_Cache(void) { delete[] CACHE_MEM; }
