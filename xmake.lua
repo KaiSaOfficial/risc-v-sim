@@ -4,10 +4,11 @@ local extension = ".bin"
 
 set_project(project_name)
 set_version("v0.2")
+add_rules("plugin.compile_commands.autoupdate", {outputdir = ".vscode"})
 
 add_rules("mode.debug")
 
-local RISCV_Bin = "Rom_pro/build/os.bin"
+local RISCV_Bin = "Rom_pro/os.bin"
 
 -- define toolchain
 toolchain("Complie")
