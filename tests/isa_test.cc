@@ -312,7 +312,7 @@ TEST(store_fault_aborts) {
     };
     RUN_PROGRAM(prog);
     EXPECT_EQ(cpu.state.state, CPU_ABORT);
-    EXPECT_EQ(cpu.state.halt_ret, (uint32_t)LoadAccessFault);
+    EXPECT_EQ(cpu.state.halt_ret, (uint32_t)StoreAMOAccessFault);
     EXPECT_EQ(cpu.get_reg(A0), 7u);
 }
 

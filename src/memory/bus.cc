@@ -7,33 +7,38 @@ Bus::Bus()
       ram(std::make_unique<RAM>()),
       dcache(std::make_unique<D_Cache>(ram.get())),
       uart(std::make_unique<UART>()) {
+    // Register memory-mapped regions: adding a device is one line.
+    this->devices.push_back({FLASH_Base, FLASH_Size, rom.get()});
+    this->devices.push_back({RAM_Base, RAM_Size, dcache.get()});
+    this->devices.push_back({UART_Base, UART_Size, uart.get()});
+
     Log("Bus");
 }
 
-void Bus::init(const char* filename) { rom->load_bin(filename); }
+uint64_t Bus::init(const char *filename) { return rom->load_bin(filename); }
 
-// Now: ROM, RAM, UART only
-uint64_t Bus::read(const uint64_t addr, const uint8_t size, uint64_t* values) {
-    if (FLASH_Base <= addr && addr < FLASH_Base + FLASH_Size) {
-        return rom->read(addr, size, values);
-    } else if (RAM_Base <= addr && addr < RAM_Base + RAM_Size) {
-        return dcache->D_cache_read(addr, size, values);
-    } else if (UART_Base <= addr && addr < UART_Base + UART_Size) {
-        return uart->read(addr, size, values);
-    } else {
-        return LoadAccessFault;
+Device *Bus::find(uint64_t addr) const {
+    for (const DeviceEntry &entry : this->devices) {
+        if (entry.base <= addr && addr < entry.base + entry.size) {
+            return entry.dev;
+        }
     }
+    return nullptr;
 }
 
-uint64_t Bus::write(const uint64_t addr, const uint8_t size, uint64_t values) {
-    if (FLASH_Base <= addr && addr < FLASH_Base + FLASH_Size) {
-        return rom->write(addr, size, values);
-    } else if (RAM_Base <= addr && addr < RAM_Base + RAM_Size) {
-        return dcache->D_cache_write(addr, size, values);
-    } else if (UART_Base <= addr && addr < UART_Base + UART_Size) {
-        return uart->write(addr, size, values);
-    } else {
+uint64_t Bus::read(const uint64_t addr, const uint8_t size, uint64_t *values) {
+    Device *dev = find(addr);
+    if (dev == nullptr) {
         return LoadAccessFault;
     }
+    return dev->read(addr, size, values);
 }
 
+uint64_t Bus::write(const uint64_t addr, const uint8_t size,
+                    const uint64_t values) {
+    Device *dev = find(addr);
+    if (dev == nullptr) {
+        return StoreAMOAccessFault;
+    }
+    return dev->write(addr, size, values);
+}

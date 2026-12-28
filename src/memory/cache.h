@@ -47,7 +47,7 @@ public:
     void fetch_instruction(uint32_t addr, uint32_t *instruction);
 };
 
-class D_Cache {
+class D_Cache : public Device {
 private:
     constexpr static uint64_t CACHE_SIZE = 256;     // Cache Size 256KB
     constexpr static uint64_t CACHE_LINE_SIZE = 16; // CacheLine Size 16KB
@@ -80,6 +80,12 @@ private:
 
 public:
     D_Cache(RAM *ram);
+
+    // Device interface: routes RAM-range accesses through the cache.
+    uint64_t read(const uint64_t addr, const uint8_t size,
+                  uint64_t *values) override;
+    uint64_t write(const uint64_t addr, const uint8_t size,
+                   const uint64_t values) override;
 
     uint64_t D_cache_read(uint32_t addr, uint8_t size, uint64_t *values);
     uint64_t D_cache_write(uint32_t addr, uint8_t size, uint64_t values);

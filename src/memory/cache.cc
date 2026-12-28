@@ -1,4 +1,3 @@
-#include <bits/stdint-uintn.h>
 #include <cstdint>
 #include <cstring>
 
@@ -12,7 +11,9 @@ uint32_t D_Cache_Hits = 0;
 uint32_t D_Cache_Misses = 0;
 
 I_Cache::I_Cache(ROM *rom) : rom(rom) {
-    assert(this->rom != nullptr);
+    if (this->rom == nullptr) {
+        Error("I_Cache: null ROM device");
+    }
 
     for (auto &line : this->cache_mem) {
         line.tag = 0x0000'0000;
@@ -25,8 +26,9 @@ I_Cache::I_Cache(ROM *rom) : rom(rom) {
         this->cache_mem.data() + this->cache_mem.size());
 }
 
-inline void I_Cache::icache_load_line_from_rom(uint32_t addr, uint32_t index) {
-    uint32_t line_start_addr = addr & ~(CACHE_LINE_SIZE - 1); // align to line start
+void I_Cache::icache_load_line_from_rom(uint32_t addr, uint32_t index) {
+    uint32_t line_start_addr =
+        addr & ~(CACHE_LINE_SIZE - 1); // align to line start
     for (uint8_t i = 0; i < CACHE_LINE_SIZE; i++) {
         uint64_t value = 0x0000'0000;
         if ((line_start_addr + i) >= FLASH_Base &&
@@ -61,7 +63,9 @@ void I_Cache::fetch_instruction(uint32_t addr, uint32_t *instruction) {
 }
 
 D_Cache::D_Cache(RAM *ram) : ram(ram) {
-    assert(this->ram != nullptr);
+    if (this->ram == nullptr) {
+        Error("D_Cache: null RAM device");
+    }
 
     for (auto &line : this->cache_mem) {
         line.tag = 0x0000'0000;
@@ -74,8 +78,7 @@ D_Cache::D_Cache(RAM *ram) : ram(ram) {
         this->cache_mem.data() + this->cache_mem.size());
 }
 
-inline void D_Cache::dcache_write_back_to_ram(uint32_t old_tag,
-                                              uint32_t index) {
+void D_Cache::dcache_write_back_to_ram(uint32_t old_tag, uint32_t index) {
     uint32_t line_start_addr =
         (old_tag << (CACHE_LINE_OFFSET_BITS + CACHE_INDEX_BITS)) |
         (index << CACHE_LINE_OFFSET_BITS);
@@ -88,8 +91,9 @@ inline void D_Cache::dcache_write_back_to_ram(uint32_t old_tag,
     }
 }
 
-inline void D_Cache::dcache_load_line_from_ram(uint32_t addr, uint32_t index) {
-    uint32_t line_start_addr = addr & ~(CACHE_LINE_SIZE - 1); // align to line start
+void D_Cache::dcache_load_line_from_ram(uint32_t addr, uint32_t index) {
+    uint32_t line_start_addr =
+        addr & ~(CACHE_LINE_SIZE - 1); // align to line start
 
     uint64_t value = 0x0000'0000;
     for (uint8_t i = 0; i < CACHE_LINE_SIZE; i++) {
@@ -178,4 +182,14 @@ uint64_t D_Cache::D_cache_write(uint32_t addr, uint8_t size,
     }
 
     return OK;
+}
+
+uint64_t D_Cache::read(const uint64_t addr, const uint8_t size,
+                       uint64_t *values) {
+    return D_cache_read(static_cast<uint32_t>(addr), size, values);
+}
+
+uint64_t D_Cache::write(const uint64_t addr, const uint8_t size,
+                        const uint64_t values) {
+    return D_cache_write(static_cast<uint32_t>(addr), size, values);
 }
