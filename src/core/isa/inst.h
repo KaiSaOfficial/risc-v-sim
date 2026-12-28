@@ -2,9 +2,9 @@
 #define __INST_H__
 
 #include <cstdint>
-#include "utils.h"
+#include "utils/utils.h"
 
-#define R(i) (*(this->reg + i))
+#define R(i) (this->reg[i])
 #define Mr (this->bus->read)
 #define Mw (this->bus->write)
 

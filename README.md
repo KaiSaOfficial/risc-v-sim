@@ -42,6 +42,21 @@ while (cpu.state.state == CPU_RUNNING) {
 ## How to build
 This project is managed and compiled using xmake, so xmake, g++, and other tools need to be installed. To compile the machine code, a riscv64-unknown-elf-gcc toolchain is also required.
 
+## Instruction trace
+Pass `--trace` to print one line per executed instruction (NEMU-style itrace):
+
+```sh
+xmake run RISC_EMU --trace program.bin
+```
+
+Each line goes to stderr and shows the pc, the raw instruction word, the decoded mnemonic, and (for instructions that write a register) the destination register and its new value:
+
+```
+0x08000000: 00500513  addi     a0   <- 0x00000005
+0x08000004: 00750593  addi     a1   <- 0x0000000c
+0x08000008: 00b50633  add      a2   <- 0x00000011
+```
+
 ## Todo!
 We want to support interrupt and optimize the BootLoader. After that, we may implement more peripherals like GPIO, Serial, SPI and IIC.
 

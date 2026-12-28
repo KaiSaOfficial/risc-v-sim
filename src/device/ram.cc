@@ -1,20 +1,17 @@
-#include "./device/device.h"
-#include "./device/ram.h"
+#include "device/device.h"
+#include "device/ram.h"
 
-#include "debug.h"
-#include <cstring>
+#include "utils/debug.h"
 
-RAM::RAM(void) : PRT_RAM(new uint8_t[this->RAM_SIZE]) {
-    assert(PRT_RAM != nullptr);
-
-    std::memset((void *)PRT_RAM, 0x00, this->RAM_SIZE);
+RAM::RAM(void) {
+    this->mem.fill(0x00);
 
     Log("device name: %s", "RAM");
-    Log("physical memory area [%p, %p]", PRT_RAM, PRT_RAM + this->RAM_SIZE);
+    Log("physical memory area [%p, %p]", this->mem.data(),
+        this->mem.data() + this->mem.size());
 };
 
-uint64_t RAM::read(const uint64_t addr, const uint8_t size,
-                   uint64_t *values) const {
+uint64_t RAM::read(const uint64_t addr, const uint8_t size, uint64_t *values) {
     uint64_t value = 0x0000;
 
     if (size != 8 && size != 16 && size != 32 && size != 64) {
@@ -26,7 +23,7 @@ uint64_t RAM::read(const uint64_t addr, const uint8_t size,
     uint64_t index = addr - this->RAM_BASE;
 
     for (uint8_t i = 0; i < nbytes; i++) {
-        value |= static_cast<uint64_t>(*(this->PRT_RAM + index + i) << (i * 8));
+        value |= static_cast<uint64_t>(this->mem[index + i] << (i * 8));
     }
 
     *values = value;
@@ -46,10 +43,8 @@ uint64_t RAM::write(const uint64_t addr, const uint8_t size,
 
     for (uint8_t i = 0; i < nbytes; i++) {
         uint8_t offset = 8 * i;
-        *(this->PRT_RAM + index + i) = ((value >> offset) & 0xFF);
+        this->mem[index + i] = ((value >> offset) & 0xFF);
     }
 
     return OK;
 };
-
-RAM::~RAM() { delete[] PRT_RAM; }

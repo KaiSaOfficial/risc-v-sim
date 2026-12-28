@@ -1,4 +1,5 @@
 #include "./inc/freestanding.h"
+#include "./inc/uart.h"
 /*
  * The UART control registers are memory-mapped at address UART.
  * This macro returns the address of one of the registers.

@@ -3,7 +3,6 @@
 
 #include <cstdio>
 #include <cstdint>
-#include <cassert>
 
 typedef enum { CPU_RUNNING, CPU_STOP, CPU_END, CPU_ABORT, CPU_QUIT } CPU_State;
 

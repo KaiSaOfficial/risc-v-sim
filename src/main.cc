@@ -1,30 +1,40 @@
-#include "cpu.h"
-#include "utils.h"
-#include "debug.h"
+#include "core/simulator.h"
+#include "utils/debug.h"
+#include "utils/utils.h"
 
-extern uint32_t I_Cache_Hits;
-extern uint32_t I_Cache_Misses;
-extern uint32_t D_Cache_Hits;
-extern uint32_t D_Cache_Misses;
+#include <cstring>
 
 int main(int argc, const char *argv[]) {
-    // if (argc < 2) {
-    //     Error("No correct input, Please type: RISC_EMU program.bin");
-    //     return 1;
-    // }
+    const char *program = nullptr;
+    bool trace = false;
 
-    Cpu cpu;
-    cpu.cpu_init("/home/fpga/sbd/riscv_sim/risc-v-sim/Rom_pro/os.bin");
-
-    uint32_t ins;
-
-    while (cpu.state.state == CPU_RUNNING) {
-        cpu.ifetch(&ins);
-        cpu.decode_exec(ins);
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--trace") == 0) {
+            trace = true;
+        } else if (argv[i][0] == '-') {
+            Error("Unknown option: %s", argv[i]);
+            return 1;
+        } else if (program == nullptr) {
+            program = argv[i];
+        } else {
+            Error("Unexpected argument: %s", argv[i]);
+            return 1;
+        }
     }
 
-    cpu.debug_reg();
-    Log("Ins. Cache Hits: %u, Misses: %u", I_Cache_Hits, I_Cache_Misses);
-    Log("Data Cache Hits: %u, Misses: %u", D_Cache_Hits, D_Cache_Misses);
+    if (program == nullptr) {
+        Error("No correct input, Please type: RISC_EMU [--trace] program.bin");
+        return 1;
+    }
+
+    Simulator sim;
+    if (sim.load(program) != OK) {
+        Error("Failed to load program: %s", program);
+        return 1;
+    }
+    sim.set_trace(trace);
+    sim.run();
+    sim.dump_regs();
+
     return 0;
 }
