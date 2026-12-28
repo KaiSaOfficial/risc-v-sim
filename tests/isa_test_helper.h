@@ -66,6 +66,9 @@ static inline uint32_t lw(uint32_t rd, uint32_t rs1, int32_t imm) {
 static inline uint32_t sw(uint32_t rs2, uint32_t rs1, int32_t imm) {
     return enc_s(imm, rs2, rs1, 2);
 }
+static inline uint32_t sb(uint32_t rs2, uint32_t rs1, int32_t imm) {
+    return enc_s(imm, rs2, rs1, 0);
+}
 
 // Register numbers ----------------------------------------------------------
 enum {

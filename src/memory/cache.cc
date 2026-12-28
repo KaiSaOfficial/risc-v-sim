@@ -54,7 +54,20 @@ void I_Cache::fetch_instruction(uint32_t addr, uint32_t *instruction) {
         line->valid = true;
     }
 
-    *instruction = *(uint32_t *)(line->data.data() + offset);
+    if (offset + sizeof(uint32_t) > CACHE_LINE_SIZE) {
+        // Instruction fetch straddling two cache lines: assemble it byte by
+        // byte through this same path so each byte hits the right line.
+        uint32_t value = 0;
+        for (uint32_t i = 0; i < sizeof(uint32_t); i++) {
+            uint32_t byte = 0;
+            this->fetch_instruction(addr + i, &byte);
+            value |= (byte & 0xff) << (i * 8);
+        }
+        *instruction = value;
+        return;
+    }
+
+    std::memcpy(instruction, line->data.data() + offset, sizeof(uint32_t));
 }
 
 D_Cache::D_Cache(RAM *ram) : ram(ram) {
@@ -101,7 +114,25 @@ void D_Cache::dcache_load_line_from_ram(uint32_t addr, uint32_t index) {
 }
 
 uint64_t D_Cache::D_cache_read(uint32_t addr, uint8_t size, uint64_t *values) {
+    uint32_t nbytes = size / 8;
     uint32_t offset = addr & CACHE_OFFSET_MASK;
+
+    if (offset + nbytes > CACHE_LINE_SIZE) {
+        // The access straddles two cache lines: split it into byte accesses
+        // that each land inside a single line.
+        uint64_t result = 0;
+        for (uint32_t i = 0; i < nbytes; i++) {
+            uint64_t byte = 0;
+            uint64_t err = this->D_cache_read(addr + i, 8, &byte);
+            if (err != OK) {
+                return err;
+            }
+            result |= (byte & 0xff) << (i * 8);
+        }
+        *values = result;
+        return OK;
+    }
+
     uint32_t index = (addr >> CACHE_LINE_OFFSET_BITS) & (CACHE_LINE_NUM - 1);
     uint32_t tag = addr >> (CACHE_LINE_OFFSET_BITS + CACHE_INDEX_BITS);
 
@@ -124,15 +155,11 @@ uint64_t D_Cache::D_cache_read(uint32_t addr, uint8_t size, uint64_t *values) {
         this->stats.hits++;
     }
 
-    // read data from the cache line
+    // Read the data byte by byte: accesses may be unaligned, so a plain typed
+    // load would be undefined behaviour.
     uint32_t data = 0;
-
-    if (size == 32) {
-        data = *(uint32_t *)(line->data.data() + offset);
-    } else if (size == 16) {
-        data = *(uint16_t *)(line->data.data() + offset);
-    } else if (size == 8) {
-        data = *(uint8_t *)(line->data.data() + offset);
+    for (uint32_t i = 0; i < nbytes; i++) {
+        data |= static_cast<uint32_t>(line->data[offset + i]) << (i * 8);
     }
 
     *values = data;
@@ -142,7 +169,21 @@ uint64_t D_Cache::D_cache_read(uint32_t addr, uint8_t size, uint64_t *values) {
 
 uint64_t D_Cache::D_cache_write(uint32_t addr, uint8_t size,
                                 const uint64_t values) {
+    uint32_t nbytes = size / 8;
     uint32_t offset = addr & CACHE_OFFSET_MASK;
+
+    if (offset + nbytes > CACHE_LINE_SIZE) {
+        // The access straddles two cache lines: split it into byte accesses.
+        for (uint32_t i = 0; i < nbytes; i++) {
+            uint64_t err =
+                this->D_cache_write(addr + i, 8, (values >> (i * 8)) & 0xff);
+            if (err != OK) {
+                return err;
+            }
+        }
+        return OK;
+    }
+
     uint32_t index = (addr >> CACHE_LINE_OFFSET_BITS) & (CACHE_LINE_NUM - 1);
     uint32_t tag = addr >> (CACHE_LINE_OFFSET_BITS + CACHE_INDEX_BITS);
 
@@ -166,14 +207,10 @@ uint64_t D_Cache::D_cache_write(uint32_t addr, uint8_t size,
         line->dirty = true; // mark as dirty
     }
 
-    uint32_t data = (uint32_t)values;
-    // write the data into the cache line
-    if (size == 32) {
-        *(uint32_t *)(line->data.data() + offset) = data;
-    } else if (size == 16) {
-        *(uint16_t *)(line->data.data() + offset) = data;
-    } else if (size == 8) {
-        *(uint8_t *)(line->data.data() + offset) = data;
+    // Write the data byte by byte so unaligned accesses work.
+    for (uint32_t i = 0; i < nbytes; i++) {
+        line->data[offset + i] =
+            static_cast<uint8_t>((values >> (i * 8)) & 0xff);
     }
 
     return OK;

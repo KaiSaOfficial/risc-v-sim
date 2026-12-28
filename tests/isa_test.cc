@@ -367,6 +367,83 @@ TEST(cache_stats_track_accesses) {
     EXPECT_TRUE(cpu.get_dcache_stats().hits >= 1);
 }
 
+// -------------------------------------------------------------------------
+// Unaligned and cache-line-straddling data accesses
+// -------------------------------------------------------------------------
+
+TEST(unaligned_word_access) {
+    // Word accesses at offsets 1 and 13 inside a cache line.
+    std::vector<uint32_t> prog = {
+        lui(T0, 0x10000),    // t0 = RAM_Base
+        lui(T1, 0x12345),    // t1 = 0x1234_5000
+        addi(T1, T1, 0x678), // t1 = 0x1234_5678
+        sw(T1, T0, 1),       // sw at +1 (unaligned)
+        lw(A0, T0, 1),       // lw back -> 0x1234_5678
+        sw(T1, T0, 13),      // sw at +13 (unaligned)
+        lw(A1, T0, 13),      // lw back -> 0x1234_5678
+        enc_ebreak(),
+    };
+    RUN_PROGRAM(prog);
+    EXPECT_EQ(cpu.get_reg(A0), 0x12345678u);
+    EXPECT_EQ(cpu.get_reg(A1), 0x12345678u);
+}
+
+TEST(unaligned_access_does_not_clobber_neighbours) {
+    // An unaligned byte write must not touch the bytes around it.
+    std::vector<uint32_t> prog = {
+        lui(T0, 0x10000),     // t0 = RAM_Base
+        addi(T1, ZERO, 0x7f), // t1 = 0x7f
+        sw(T1, T0, 0),        // word 0 = 0x0000_007f
+        addi(T2, ZERO, 0x11), // t2 = 0x11
+        sw(T2, T0, 4),        // word 4 = 0x0000_0011
+        addi(T3, ZERO, 0x55), // t3 = 0x55
+        sb(T3, T0, 2),        // byte 2 = 0x55 -> word 0 = 0x0055_007f
+        lw(A0, T0, 0),        // word 0
+        lw(A1, T0, 4),        // word 4 untouched
+        enc_ebreak(),
+    };
+    RUN_PROGRAM(prog);
+    EXPECT_EQ(cpu.get_reg(A0), 0x0055007fu);
+    EXPECT_EQ(cpu.get_reg(A1), 0x11u);
+}
+
+TEST(access_straddling_cache_lines) {
+    // Offset 30 of a 32-byte line: a word access spans two cache lines.
+    std::vector<uint32_t> prog = {
+        lui(T0, 0x10000),    // t0 = RAM_Base
+        lui(T1, 0x12345),    // t1 = 0x1234_5000
+        addi(T1, T1, 0x678), // t1 = 0x1234_5678
+        sw(T1, T0, 30),      // straddles line 0 and line 1
+        lw(A0, T0, 30),      // read back
+        lw(A1, T0, 28),      // neighbouring word, same two lines
+        enc_ebreak(),
+    };
+    RUN_PROGRAM(prog);
+    EXPECT_EQ(cpu.get_reg(A0), 0x12345678u);
+    // Bytes 28..29 are still zero, 30..31 hold the low half of t1.
+    EXPECT_EQ(cpu.get_reg(A1), 0x56780000u);
+}
+
+TEST(write_back_to_ram_after_eviction) {
+    // Fill the D-cache past its capacity so dirty lines are written back, then
+    // verify the stored value survived the eviction.
+    std::vector<uint32_t> prog = {
+        lui(T0, 0x10000),        // t0 = RAM_Base
+        addi(T1, ZERO, 0x2a),    // t1 = 0x2a
+        sw(T1, T0, 0),           // store at RAM_Base
+        addi(T2, ZERO, 1023),    // t2 = 1023
+        addi(T3, T0, 0),         // t3 = RAM_Base
+        enc_i(32, T3, 0, T3),    // loop: t3 += 32
+        lw(T4, T3, 0),           // load (miss -> evict)
+        addi(T2, T2, -1),        // t2 -= 1
+        enc_b(-12, ZERO, T2, 1), // bne t2, x0, loop
+        lw(A0, T0, 0),           // read back the first word
+        enc_ebreak(),
+    };
+    RUN_PROGRAM(prog);
+    EXPECT_EQ(cpu.get_reg(A0), 0x2au);
+}
+
 TEST(unmapped_addresses_fault) {
     // Read and write outside every registered region must fault.
     std::vector<uint32_t> prog = {
