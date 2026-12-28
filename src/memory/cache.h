@@ -33,7 +33,7 @@ private:
     CacheLine *const CACHE_MEM;
     ROM *const rom;
 
-    // constexpr static uint8_t NUM_WAYS = 2; // 2路组相联
+    // constexpr static uint8_t NUM_WAYS = 2; // 2-way set associative
     // constexpr static uint8_t NUM_CACHE_LINES =
     //    (CACHE_SIZE / CACHE_LINE_SIZE); // 64 lines total
     // constexpr static uint8_t NUM_SETS = (NUM_CACHE_LINES / NUM_WAYS); // 32
@@ -70,7 +70,7 @@ private:
     CacheLine *const CACHE_MEM;
     RAM *const ram;
 
-    // constexpr static uint8_t NUM_WAYS = 2; // 2路组相联
+    // constexpr static uint8_t NUM_WAYS = 2; // 2-way set associative
     // constexpr static uint8_t NUM_CACHE_LINES =
     //    (CACHE_SIZE / CACHE_LINE_SIZE); // 64 lines total
     // constexpr static uint8_t NUM_SETS = (NUM_CACHE_LINES / NUM_WAYS); // 32

@@ -28,7 +28,7 @@ I_Cache::I_Cache(ROM *rom)
 }
 
 inline void I_Cache::icache_load_line_from_rom(uint32_t addr, uint32_t index) {
-    uint32_t line_start_addr = addr & ~(CACHE_LINE_SIZE - 1); // 对齐到行首
+    uint32_t line_start_addr = addr & ~(CACHE_LINE_SIZE - 1); // align to line start
     for (uint8_t i = 0; i < CACHE_LINE_SIZE; i++) {
         uint64_t value = 0x0000'0000;
         if ((line_start_addr + i) >= FLASH_Base &&
@@ -52,9 +52,9 @@ void I_Cache::fetch_instruction(uint32_t addr, uint32_t *instruction) {
     } else {
         // Cache Miss!
         I_Cache_Misses++;
-        // 从内存加载数据到缓存行
+        // load the cache line from memory
         icache_load_line_from_rom(addr, index);
-        // 更新标记和有效位
+        // update the tag and valid bit
         line->tag = tag;
         line->valid = true;
     }
@@ -95,7 +95,7 @@ inline void D_Cache::dcache_write_back_to_ram(uint32_t old_tag,
 }
 
 inline void D_Cache::dcache_load_line_from_ram(uint32_t addr, uint32_t index) {
-    uint32_t line_start_addr = addr & ~(CACHE_LINE_SIZE - 1); // 对齐到行首
+    uint32_t line_start_addr = addr & ~(CACHE_LINE_SIZE - 1); // align to line start
 
     uint64_t value = 0x0000'0000;
     for (uint8_t i = 0; i < CACHE_LINE_SIZE; i++) {
@@ -117,21 +117,21 @@ uint64_t D_Cache::D_cache_read(uint32_t addr, uint8_t size, uint64_t *values) {
     if (!line->valid || line->tag != tag) { // Cache Miss
         D_Cache_Misses++;
 
-        // **写回策略**: 如果替换的行是脏的，先写回内存
+        // write-back policy: flush the dirty line to memory before replacing
         if (line->valid && line->dirty) {
             dcache_write_back_to_ram(line->tag, index);
         }
 
-        // 从内存加载新行
+        // load the new line from memory
         dcache_load_line_from_ram(addr, index);
         line->tag = tag;
         line->valid = true;
-        line->dirty = false; // 新加载的行是干净的
+        line->dirty = false; // the newly loaded line is clean
     } else {                 // Cache Hit
         D_Cache_Hits++;
     }
 
-    // 从缓存行读取数据
+    // read data from the cache line
     uint32_t data = 0;
 
     if (size == 32) {
@@ -158,23 +158,23 @@ uint64_t D_Cache::D_cache_write(uint32_t addr, uint8_t size,
     if (!line->valid || line->tag != tag) { // Cache Miss
         D_Cache_Misses++;
 
-        // **写回策略**: 如果替换的行是脏的，先写回内存
+        // write-back policy: flush the dirty line to memory before replacing
         if (line->valid && line->dirty) {
             dcache_write_back_to_ram(line->tag, index);
         }
 
-        // 从内存加载新行
+        // load the new line from memory
         dcache_load_line_from_ram(addr, index);
         line->tag = tag;
         line->valid = true;
-        line->dirty = true; // 新加载的行是脏的
+        line->dirty = true; // the newly loaded line is dirty
     } else {                // Cache Hit
         D_Cache_Hits++;
-        line->dirty = true; // 标记为脏
+        line->dirty = true; // mark as dirty
     }
 
     uint32_t data = (uint32_t)values;
-    // 将数据写入缓存行
+    // write the data into the cache line
     if (size == 32) {
         *(uint32_t *)(line->data + offset) = data;
     } else if (size == 16) {
