@@ -57,6 +57,10 @@ uint64_t UART::write(const uint64_t addr, const uint8_t size,
             putchar(char(*(this->PRT_UART + index + i)));
         }
     }
+
+    // The guest polls the TX-ready bit (bit 1) in UART_CTRL after writing
+    // to the TX buffer. Raise it immediately so the poll loop can finish.
+    this->PRT_UART[0x00] |= (1 << 1);
     return OK;
 };
 
