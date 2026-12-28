@@ -17,6 +17,8 @@ public:
 
     void dump_regs(void) const;
 
+    void set_trace(bool on) { cpu.set_trace(on); }
+
     CPU &get_cpu(void) { return cpu; }
     const CPU &get_cpu(void) const { return cpu; }
 

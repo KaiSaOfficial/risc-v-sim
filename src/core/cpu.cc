@@ -53,7 +53,10 @@ void CPU::raise_fault(uint64_t cause) {
 }
 
 CPU::CPU(void)
-    : bus(new Bus), icache(new I_Cache(bus->get_rom())), reg(new uint32_t[32]) {
+    : bus(new Bus),
+      icache(new I_Cache(bus->get_rom())),
+      reg(new uint32_t[32]),
+      trace_on(false) {
     assert(this->reg != nullptr);
 
     memset((void *)(this->reg), 0x0000'0000, 32 * sizeof(uint32_t));
@@ -163,8 +166,16 @@ void CPU::decode_exec(const uint32_t ins) {
     static uint32_t dnpc = 0;
     uint32_t snpc = this->pc + 4;
     dnpc = snpc;
+
+    // Captured for the optional trace line printed after execution.
+    const uint32_t trace_pc = this->pc;
+    const char *inst_name = "unknown";
+    int32_t inst_type = TYPE_N;
+
 #define INSTPAT_MATCH(ins, name, type, ... /* execute body */) \
     {                                                          \
+        inst_name = #name;                                     \
+        inst_type = concat(TYPE_, type);                       \
         this->decode_operand(ins, &rd, &src1, &src2, &imm,     \
                              concat(TYPE_, type));             \
         __VA_ARGS__;                                           \
@@ -177,39 +188,47 @@ void CPU::decode_exec(const uint32_t ins) {
     INSTPAT("??????? ????? ????? ??? ????? 01101 11", lui, U, R(rd) = imm);
     INSTPAT("??????? ????? ????? ??? ????? 00101 11", auipc, U,
             R(rd) = this->pc + imm);
-    INSTPAT("??????? ????? ????? 010 ????? 00000 11", lw, I,
-            uint64_t tmp = 0x0000'0000;
-            uint64_t err = Mr(src1 + imm, 32, &tmp);
-            if (err != OK) { this->raise_fault(err); }
-            else { R(rd) = (tmp & 0xffff'ffff); });
-    INSTPAT("??????? ????? ????? 100 ????? 00000 11", lbu, I,
-            uint64_t tmp = 0x0000'0000;
-            uint64_t err = Mr(src1 + imm, 8, &tmp);
-            if (err != OK) { this->raise_fault(err); }
-            else { R(rd) = (tmp & 0xffff'ffff); });
-    INSTPAT("??????? ????? ????? 000 ????? 00000 11", lb, I, uint64_t tmp = 0;
-            uint64_t err = Mr(src1 + imm, 8, &tmp);
-            if (err != OK) { this->raise_fault(err); }
-            else { R(rd) = (int32_t)(int8_t)(tmp & 0xff); });
-    INSTPAT("??????? ????? ????? 001 ????? 00000 11", lh, I, uint64_t tmp = 0;
-            uint64_t err = Mr(src1 + imm, 16, &tmp);
-            if (err != OK) { this->raise_fault(err); }
-            else { R(rd) = (int32_t)(int16_t)(tmp & 0xffff); });
-    INSTPAT("??????? ????? ????? 101 ????? 00000 11", lhu, I, uint64_t tmp = 0;
-            uint64_t err = Mr(src1 + imm, 16, &tmp);
-            if (err != OK) { this->raise_fault(err); }
-            else { R(rd) = (tmp & 0xffff); });
+    INSTPAT(
+        "??????? ????? ????? 010 ????? 00000 11", lw, I,
+        uint64_t tmp = 0x0000'0000;
+        uint64_t err = Mr(src1 + imm, 32, &tmp); if (err != OK) {
+            this->raise_fault(err);
+        } else { R(rd) = (tmp & 0xffff'ffff); });
+    INSTPAT(
+        "??????? ????? ????? 100 ????? 00000 11", lbu, I,
+        uint64_t tmp = 0x0000'0000;
+        uint64_t err = Mr(src1 + imm, 8, &tmp); if (err != OK) {
+            this->raise_fault(err);
+        } else { R(rd) = (tmp & 0xffff'ffff); });
+    INSTPAT(
+        "??????? ????? ????? 000 ????? 00000 11", lb, I, uint64_t tmp = 0;
+        uint64_t err = Mr(src1 + imm, 8, &tmp); if (err != OK) {
+            this->raise_fault(err);
+        } else { R(rd) = (int32_t)(int8_t)(tmp & 0xff); });
+    INSTPAT(
+        "??????? ????? ????? 001 ????? 00000 11", lh, I, uint64_t tmp = 0;
+        uint64_t err = Mr(src1 + imm, 16, &tmp); if (err != OK) {
+            this->raise_fault(err);
+        } else { R(rd) = (int32_t)(int16_t)(tmp & 0xffff); });
+    INSTPAT(
+        "??????? ????? ????? 101 ????? 00000 11", lhu, I, uint64_t tmp = 0;
+        uint64_t err = Mr(src1 + imm, 16, &tmp); if (err != OK) {
+            this->raise_fault(err);
+        } else { R(rd) = (tmp & 0xffff); });
     INSTPAT("??????? ????? ????? 111 ????? 00100 11", andi, I,
             R(rd) = imm & src1);
-    INSTPAT("??????? ????? ????? 000 ????? 01000 11", sb, S,
-            uint64_t err = Mw(src1 + imm, 8, src2);
-            if (err != OK) { this->raise_fault(err); });
-    INSTPAT("??????? ????? ????? 010 ????? 01000 11", sw, S,
-            uint64_t err = Mw(src1 + imm, 32, src2);
-            if (err != OK) { this->raise_fault(err); });
-    INSTPAT("??????? ????? ????? 001 ????? 01000 11", sh, S,
-            uint64_t err = Mw(src1 + imm, 16, src2);
-            if (err != OK) { this->raise_fault(err); });
+    INSTPAT(
+        "??????? ????? ????? 000 ????? 01000 11", sb, S,
+        uint64_t err = Mw(src1 + imm, 8, src2);
+        if (err != OK) { this->raise_fault(err); });
+    INSTPAT(
+        "??????? ????? ????? 010 ????? 01000 11", sw, S,
+        uint64_t err = Mw(src1 + imm, 32, src2);
+        if (err != OK) { this->raise_fault(err); });
+    INSTPAT(
+        "??????? ????? ????? 001 ????? 01000 11", sh, S,
+        uint64_t err = Mw(src1 + imm, 16, src2);
+        if (err != OK) { this->raise_fault(err); });
     INSTPAT("??????? ????? ????? ??? ????? 11011 11", jal, J,
             R(rd) = this->pc + 4;
             dnpc += imm - 4;);
@@ -286,6 +305,22 @@ void CPU::decode_exec(const uint32_t ins) {
 
     R(0) = 0; // reset $zero to 0
     this->pc = dnpc;
+
+    if (this->trace_on) {
+        // Only R/I/U/J instructions write a destination register; S/B/N
+        // (stores, branches, ebreak) do not.
+        const bool writes_rd = (inst_type == TYPE_I || inst_type == TYPE_U ||
+                                inst_type == TYPE_J || inst_type == TYPE_R);
+
+        if (writes_rd) {
+            fprintf(stderr, "0x%08x: %08x  %-8s %-4s <- 0x%08x\n",
+                    (unsigned)trace_pc, (unsigned)ins, inst_name, reg_name(rd),
+                    (unsigned)this->reg[rd]);
+        } else {
+            fprintf(stderr, "0x%08x: %08x  %-8s\n", (unsigned)trace_pc,
+                    (unsigned)ins, inst_name);
+        }
+    }
 };
 
 void CPU::debug_reg(void) const { reg_display(this->reg); }

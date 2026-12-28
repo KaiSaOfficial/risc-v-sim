@@ -2,14 +2,34 @@
 #include "utils/debug.h"
 #include "utils/utils.h"
 
+#include <cstring>
+
 int main(int argc, const char *argv[]) {
-    if (argc < 2) {
-        Error("No correct input, Please type: RISC_EMU program.bin");
+    const char *program = nullptr;
+    bool trace = false;
+
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--trace") == 0) {
+            trace = true;
+        } else if (argv[i][0] == '-') {
+            Error("Unknown option: %s", argv[i]);
+            return 1;
+        } else if (program == nullptr) {
+            program = argv[i];
+        } else {
+            Error("Unexpected argument: %s", argv[i]);
+            return 1;
+        }
+    }
+
+    if (program == nullptr) {
+        Error("No correct input, Please type: RISC_EMU [--trace] program.bin");
         return 1;
     }
 
     Simulator sim;
-    sim.load(argv[1]);
+    sim.load(program);
+    sim.set_trace(trace);
     sim.run();
     sim.dump_regs();
 
