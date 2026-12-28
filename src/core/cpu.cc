@@ -14,6 +14,44 @@ void set_nemu_state(CPU *cpu, CPU_State state, uint32_t pc, uint32_t halt_ret) {
     cpu->state.halt_ret = halt_ret;
 }
 
+static inline uint32_t div_signed(int32_t a, int32_t b) {
+    if (b == 0) {
+        return 0xffff'ffffu;
+    }
+    if (a == INT32_MIN && b == -1) {
+        return static_cast<uint32_t>(INT32_MIN);
+    }
+    return static_cast<uint32_t>(a / b);
+}
+
+static inline uint32_t rem_signed(int32_t a, int32_t b) {
+    if (b == 0) {
+        return static_cast<uint32_t>(a);
+    }
+    if (a == INT32_MIN && b == -1) {
+        return 0;
+    }
+    return static_cast<uint32_t>(a % b);
+}
+
+static inline uint32_t div_unsigned(uint32_t a, uint32_t b) {
+    if (b == 0) {
+        return 0xffff'ffffu;
+    }
+    return a / b;
+}
+
+static inline uint32_t rem_unsigned(uint32_t a, uint32_t b) {
+    if (b == 0) {
+        return a;
+    }
+    return a % b;
+}
+
+void CPU::raise_fault(uint64_t cause) {
+    set_nemu_state(this, CPU_ABORT, this->pc, static_cast<uint32_t>(cause));
+}
+
 CPU::CPU(void)
     : bus(new Bus), icache(new I_Cache(bus->get_rom())), reg(new uint32_t[32]) {
     assert(this->reg != nullptr);
@@ -141,24 +179,37 @@ void CPU::decode_exec(const uint32_t ins) {
             R(rd) = this->pc + imm);
     INSTPAT("??????? ????? ????? 010 ????? 00000 11", lw, I,
             uint64_t tmp = 0x0000'0000;
-            Mr(src1 + imm, 32, &tmp); R(rd) = (tmp & 0xffff'ffff));
+            uint64_t err = Mr(src1 + imm, 32, &tmp);
+            if (err != OK) { this->raise_fault(err); }
+            else { R(rd) = (tmp & 0xffff'ffff); });
     INSTPAT("??????? ????? ????? 100 ????? 00000 11", lbu, I,
             uint64_t tmp = 0x0000'0000;
-            Mr(src1 + imm, 8, &tmp); R(rd) = (tmp & 0xffff'ffff));
+            uint64_t err = Mr(src1 + imm, 8, &tmp);
+            if (err != OK) { this->raise_fault(err); }
+            else { R(rd) = (tmp & 0xffff'ffff); });
     INSTPAT("??????? ????? ????? 000 ????? 00000 11", lb, I, uint64_t tmp = 0;
-            Mr(src1 + imm, 8, &tmp); R(rd) = (int32_t)(int8_t)(tmp & 0xff));
+            uint64_t err = Mr(src1 + imm, 8, &tmp);
+            if (err != OK) { this->raise_fault(err); }
+            else { R(rd) = (int32_t)(int8_t)(tmp & 0xff); });
     INSTPAT("??????? ????? ????? 001 ????? 00000 11", lh, I, uint64_t tmp = 0;
-            Mr(src1 + imm, 16, &tmp); R(rd) = (int32_t)(int16_t)(tmp & 0xffff));
+            uint64_t err = Mr(src1 + imm, 16, &tmp);
+            if (err != OK) { this->raise_fault(err); }
+            else { R(rd) = (int32_t)(int16_t)(tmp & 0xffff); });
     INSTPAT("??????? ????? ????? 101 ????? 00000 11", lhu, I, uint64_t tmp = 0;
-            Mr(src1 + imm, 16, &tmp); R(rd) = (tmp & 0xffff));
+            uint64_t err = Mr(src1 + imm, 16, &tmp);
+            if (err != OK) { this->raise_fault(err); }
+            else { R(rd) = (tmp & 0xffff); });
     INSTPAT("??????? ????? ????? 111 ????? 00100 11", andi, I,
             R(rd) = imm & src1);
     INSTPAT("??????? ????? ????? 000 ????? 01000 11", sb, S,
-            Mw(src1 + imm, 8, src2));
+            uint64_t err = Mw(src1 + imm, 8, src2);
+            if (err != OK) { this->raise_fault(err); });
     INSTPAT("??????? ????? ????? 010 ????? 01000 11", sw, S,
-            Mw(src1 + imm, 32, src2));
+            uint64_t err = Mw(src1 + imm, 32, src2);
+            if (err != OK) { this->raise_fault(err); });
     INSTPAT("??????? ????? ????? 001 ????? 01000 11", sh, S,
-            Mw(src1 + imm, 16, src2));
+            uint64_t err = Mw(src1 + imm, 16, src2);
+            if (err != OK) { this->raise_fault(err); });
     INSTPAT("??????? ????? ????? ??? ????? 11011 11", jal, J,
             R(rd) = this->pc + 4;
             dnpc += imm - 4;);
@@ -166,15 +217,13 @@ void CPU::decode_exec(const uint32_t ins) {
             R(rd) = src1 ^ imm);
     INSTPAT("??????? ????? ????? 110 ????? 00100 11", ori, I,
             R(rd) = src1 | imm);
-    INSTPAT("??????? ????? ????? 000 ????? 00100 11", addi, I,
-            R(rd) = src1 + imm);
     INSTPAT("0100000 ????? ????? 101 ????? 00100 11", srai, I,
             imm = imm & 0x0000'001f;
             R(rd) = (uint32_t)((int32_t)src1 >> imm));
     INSTPAT("0000000 ????? ????? 101 ????? 00100 11", srli, I,
-            R(rd) = src1 >> imm);
+            R(rd) = src1 >> (imm & 0x0000'001f));
     INSTPAT("0000000 ????? ????? 001 ????? 00100 11", slli, I,
-            R(rd) = src1 << imm);
+            R(rd) = src1 << (imm & 0x0000'001f));
     INSTPAT("??????? ????? ????? 000 ????? 11001 11", jalr, I,
             R(rd) = this->pc + 4;
             dnpc = (src1 + imm) & ~1);
@@ -191,17 +240,17 @@ void CPU::decode_exec(const uint32_t ins) {
     INSTPAT("??????? ????? ????? 001 ????? 11000 11", bne, B,
             dnpc += src1 != src2 ? imm - 4 : 0;);
     INSTPAT("0100000 ????? ????? 101 ????? 01100 11", sra, R,
-            R(rd) = (int32_t)src1 >> (src2 & 0x1f));
+            R(rd) = (uint32_t)((int32_t)src1 >> (src2 & 0x1f)));
     INSTPAT("0000000 ????? ????? 101 ????? 01100 11", srl, R,
-            R(rd) = src1 >> src2);
+            R(rd) = src1 >> (src2 & 0x1f));
     INSTPAT("0000001 ????? ????? 110 ????? 01100 11", rem, R,
-            R(rd) = (int32_t)src1 % (int32_t)src2);
+            R(rd) = rem_signed((int32_t)src1, (int32_t)src2));
     INSTPAT("0000001 ????? ????? 111 ????? 01100 11", remu, R,
-            R(rd) = src1 % src2);
+            R(rd) = rem_unsigned(src1, src2));
     INSTPAT("0000001 ????? ????? 101 ????? 01100 11", divu, R,
-            R(rd) = (uint32_t)src1 / (uint32_t)src2);
+            R(rd) = div_unsigned(src1, src2));
     INSTPAT("0000001 ????? ????? 100 ????? 01100 11", div, R,
-            R(rd) = (int32_t)src1 / (int32_t)src2);
+            R(rd) = div_signed((int32_t)src1, (int32_t)src2));
     INSTPAT("0000001 ????? ????? 000 ????? 01100 11", mul, R,
             R(rd) = src1 * src2);
     INSTPAT("0000001 ????? ????? 001 ????? 01100 11", mulh, R, int32_t a = src1;
@@ -213,7 +262,7 @@ void CPU::decode_exec(const uint32_t ins) {
     INSTPAT("0000000 ????? ????? 111 ????? 01100 11", and, R,
             R(rd) = src1 & src2);
     INSTPAT("0000000 ????? ????? 001 ????? 01100 11", sll, R,
-            R(rd) = src1 << src2);
+            R(rd) = src1 << (src2 & 0x1f));
     INSTPAT("0000000 ????? ????? 000 ????? 01100 11", add, R,
             R(rd) = src1 + src2);
     INSTPAT("0100000 ????? ????? 000 ????? 01100 11", sub, R,
