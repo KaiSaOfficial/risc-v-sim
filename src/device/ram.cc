@@ -1,6 +1,8 @@
 #include "device/device.h"
 #include "device/ram.h"
 
+#include <cstring>
+
 #include "utils/debug.h"
 
 RAM::RAM(void) {
@@ -48,3 +50,23 @@ uint64_t RAM::write(const uint64_t addr, const uint8_t size,
 
     return OK;
 };
+
+uint64_t RAM::read_block(const uint64_t addr, uint8_t *dst,
+                         const uint32_t nbytes) {
+    if (addr < this->RAM_BASE || addr + nbytes > this->RAM_BASE + RAM_SIZE) {
+        return LoadAccessFault;
+    }
+
+    std::memcpy(dst, this->mem.data() + (addr - this->RAM_BASE), nbytes);
+    return OK;
+}
+
+uint64_t RAM::write_block(const uint64_t addr, const uint8_t *src,
+                          const uint32_t nbytes) {
+    if (addr < this->RAM_BASE || addr + nbytes > this->RAM_BASE + RAM_SIZE) {
+        return StoreAMOAccessFault;
+    }
+
+    std::memcpy(this->mem.data() + (addr - this->RAM_BASE), src, nbytes);
+    return OK;
+}

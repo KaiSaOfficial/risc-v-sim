@@ -23,6 +23,13 @@ public:
 
     uint64_t write(const uint64_t addr, const uint8_t size,
                    const uint64_t values) override;
+
+    uint64_t read_block(const uint64_t addr, uint8_t *dst,
+                        const uint32_t nbytes) override;
+
+    uint64_t write_block(const uint64_t addr, const uint8_t *src,
+                         const uint32_t nbytes) override;
+
     ~RAM() override = default;
 };
 

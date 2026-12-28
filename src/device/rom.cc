@@ -94,3 +94,23 @@ uint64_t ROM::write(const uint64_t addr, const uint8_t size,
 
     return OK;
 };
+
+uint64_t ROM::read_block(const uint64_t addr, uint8_t *dst,
+                         const uint32_t nbytes) {
+    if (addr < this->DRAM_BASE || addr + nbytes > this->DRAM_BASE + DRAM_SIZE) {
+        return LoadAccessFault;
+    }
+
+    std::memcpy(dst, this->mem.data() + (addr - this->DRAM_BASE), nbytes);
+    return OK;
+}
+
+uint64_t ROM::write_block(const uint64_t addr, const uint8_t *src,
+                          const uint32_t nbytes) {
+    if (addr < this->DRAM_BASE || addr + nbytes > this->DRAM_BASE + DRAM_SIZE) {
+        return StoreAMOAccessFault;
+    }
+
+    std::memcpy(this->mem.data() + (addr - this->DRAM_BASE), src, nbytes);
+    return OK;
+}

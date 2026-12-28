@@ -35,6 +35,34 @@ public:
 
     virtual uint64_t write(const uint64_t addr, const uint8_t size,
                            const uint64_t values) = 0;
+
+    // Bulk transfers used by the caches to fill or flush a whole line in one
+    // call instead of one byte at a time. The default implementation falls
+    // back to byte-wide accesses, so devices only override them when they can
+    // do better (RAM/ROM copy straight out of their backing array).
+    virtual uint64_t read_block(const uint64_t addr, uint8_t *dst,
+                                const uint32_t nbytes) {
+        for (uint32_t i = 0; i < nbytes; i++) {
+            uint64_t value = 0;
+            uint64_t err = this->read(addr + i, 8, &value);
+            if (err != OK) {
+                return err;
+            }
+            dst[i] = static_cast<uint8_t>(value);
+        }
+        return OK;
+    }
+
+    virtual uint64_t write_block(const uint64_t addr, const uint8_t *src,
+                                 const uint32_t nbytes) {
+        for (uint32_t i = 0; i < nbytes; i++) {
+            uint64_t err = this->write(addr + i, 8, src[i]);
+            if (err != OK) {
+                return err;
+            }
+        }
+        return OK;
+    }
 };
 
 #endif //__DEVICE_H__

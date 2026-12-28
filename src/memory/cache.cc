@@ -23,14 +23,19 @@ I_Cache::I_Cache(ROM *rom) : rom(rom) {
 
 void I_Cache::icache_load_line_from_rom(uint32_t addr, uint32_t index) {
     uint32_t line_start_addr =
-        addr & ~(CACHE_LINE_SIZE - 1); // align to line start
-    for (uint8_t i = 0; i < CACHE_LINE_SIZE; i++) {
-        uint64_t value = 0x0000'0000;
-        if ((line_start_addr + i) >= FLASH_Base &&
-            (line_start_addr + i) < FLASH_Base + FLASH_Size) {
-            rom->read(line_start_addr + i, 8, &value);
-            this->cache_mem[index].data[i] = value;
+        addr & ~(static_cast<uint32_t>(CACHE_LINE_SIZE) - 1); // align to line
+
+    CacheLine &line = this->cache_mem[index];
+    line.data.fill(0x00);
+
+    // Copy the part of the line that actually falls inside FLASH in one go.
+    uint64_t flash_end = FLASH_Base + FLASH_Size;
+    if (line_start_addr >= FLASH_Base && line_start_addr < flash_end) {
+        uint32_t nbytes = static_cast<uint32_t>(CACHE_LINE_SIZE);
+        if (line_start_addr + nbytes > flash_end) {
+            nbytes = static_cast<uint32_t>(flash_end - line_start_addr);
         }
+        rom->read_block(line_start_addr, line.data.data(), nbytes);
     }
 }
 
@@ -91,29 +96,40 @@ void D_Cache::dcache_write_back_to_ram(uint32_t old_tag, uint32_t index) {
         (old_tag << (CACHE_LINE_OFFSET_BITS + CACHE_INDEX_BITS)) |
         (index << CACHE_LINE_OFFSET_BITS);
 
-    for (uint8_t i = 0; i < CACHE_LINE_SIZE; i++) {
-        if ((line_start_addr + i) >= RAM_Base &&
-            (line_start_addr + i) < RAM_Base + RAM_Size) {
-            ram->write(line_start_addr + i, 8, this->cache_mem[index].data[i]);
-        }
+    uint64_t ram_end = RAM_Base + RAM_Size;
+    if (line_start_addr < RAM_Base || line_start_addr >= ram_end) {
+        return;
     }
+
+    uint32_t nbytes = static_cast<uint32_t>(CACHE_LINE_SIZE);
+    if (line_start_addr + nbytes > ram_end) {
+        nbytes = static_cast<uint32_t>(ram_end - line_start_addr);
+    }
+    ram->write_block(line_start_addr, this->cache_mem[index].data.data(),
+                     nbytes);
 }
 
 void D_Cache::dcache_load_line_from_ram(uint32_t addr, uint32_t index) {
     uint32_t line_start_addr =
-        addr & ~(CACHE_LINE_SIZE - 1); // align to line start
+        addr & ~(static_cast<uint32_t>(CACHE_LINE_SIZE) - 1); // align to line
 
-    uint64_t value = 0x0000'0000;
-    for (uint8_t i = 0; i < CACHE_LINE_SIZE; i++) {
-        if ((line_start_addr + i) >= RAM_Base &&
-            (line_start_addr + i) < RAM_Base + RAM_Size) {
-            ram->read(line_start_addr + i, 8, &value);
-            this->cache_mem[index].data[i] = value;
-        }
+    CacheLine &line = this->cache_mem[index];
+    line.data.fill(0x00);
+
+    uint64_t ram_end = RAM_Base + RAM_Size;
+    if (line_start_addr < RAM_Base || line_start_addr >= ram_end) {
+        return;
     }
+
+    uint32_t nbytes = static_cast<uint32_t>(CACHE_LINE_SIZE);
+    if (line_start_addr + nbytes > ram_end) {
+        nbytes = static_cast<uint32_t>(ram_end - line_start_addr);
+    }
+    ram->read_block(line_start_addr, line.data.data(), nbytes);
 }
 
-uint64_t D_Cache::D_cache_read(uint32_t addr, uint8_t size, uint64_t *values) {
+uint64_t D_Cache::D_cache_read(uint32_t addr, uint8_t size,
+                               uint64_t *values) {
     uint32_t nbytes = size / 8;
     uint32_t offset = addr & CACHE_OFFSET_MASK;
 
@@ -209,8 +225,7 @@ uint64_t D_Cache::D_cache_write(uint32_t addr, uint8_t size,
 
     // Write the data byte by byte so unaligned accesses work.
     for (uint32_t i = 0; i < nbytes; i++) {
-        line->data[offset + i] =
-            static_cast<uint8_t>((values >> (i * 8)) & 0xff);
+        line->data[offset + i] = static_cast<uint8_t>((values >> (i * 8)) & 0xff);
     }
 
     return OK;
