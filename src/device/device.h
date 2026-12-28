@@ -23,6 +23,7 @@
 #define LoadAccessFault -1
 #define StoreAMOAccessFault -2
 #define IllegalInstruction -3
+#define IOError -4
 
 // Base class for all memory-mapped devices on the bus.
 class Device {

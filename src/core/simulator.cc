@@ -3,7 +3,9 @@
 
 Simulator::Simulator() {}
 
-void Simulator::load(const char *filename) { cpu.cpu_init(filename); }
+uint64_t Simulator::load(const char *filename) {
+    return cpu.cpu_init(filename);
+}
 
 void Simulator::run(void) {
     uint32_t ins;

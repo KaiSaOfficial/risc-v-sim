@@ -31,8 +31,8 @@ private:
 public:
     CPU();
 
-    // Load program && init Reg and ROM
-    void cpu_init(const char *filename);
+    // Load program && init Reg and ROM. Returns OK or an error code.
+    uint64_t cpu_init(const char *filename);
 
     // fecth ins from ROM
     void ifetch(uint32_t *);

@@ -17,7 +17,9 @@ private:
 
 public:
     ROM(void);
-    uint64_t load_bin(const char *);
+
+    // Returns OK on success, IOError when the image cannot be loaded.
+    uint64_t load_bin(const char *filename);
 
     uint64_t read(const uint64_t addr, const uint8_t size,
                   uint64_t *values) override;

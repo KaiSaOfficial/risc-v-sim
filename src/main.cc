@@ -28,7 +28,10 @@ int main(int argc, const char *argv[]) {
     }
 
     Simulator sim;
-    sim.load(program);
+    if (sim.load(program) != OK) {
+        Error("Failed to load program: %s", program);
+        return 1;
+    }
     sim.set_trace(trace);
     sim.run();
     sim.dump_regs();

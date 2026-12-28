@@ -68,14 +68,18 @@ CPU::CPU(void)
     set_nemu_state(this, CPU_STOP, 0x0800'0000, 0x8000'0000);
 }
 
-void CPU::cpu_init(const char *filename) {
+uint64_t CPU::cpu_init(const char *filename) {
     // load Bin
-    this->bus->init(filename);
+    uint64_t err = this->bus->init(filename);
+    if (err != OK) {
+        return err;
+    }
 
     // $0: 0000'0000
     this->reg[0] = 0x0000'0000;
 
     set_nemu_state(this, CPU_RUNNING, 0x0800'0000, 0x8000'0000);
+    return OK;
 }
 
 void CPU::ifetch(uint32_t *ins) { icache->fetch_instruction(pc, ins); }

@@ -1,6 +1,8 @@
 #ifndef __SIMULATOR_H__
 #define __SIMULATOR_H__
 
+#include <cstdint>
+
 #include "core/cpu.h"
 
 // Owns a CPU and drives the fetch/decode/execute loop.
@@ -11,7 +13,7 @@ private:
 public:
     Simulator();
 
-    void load(const char *filename);
+    uint64_t load(const char *filename);
 
     void run(void);
 

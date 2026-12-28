@@ -343,3 +343,38 @@ TEST(trace_does_not_affect_execution) {
     EXPECT_EQ(cpu.state.state, CPU_STOP);
     EXPECT_EQ(cpu.get_reg(A2), 23u);
 }
+
+// ---------------------------------------------------------------------------
+// Error handling / device table
+// ---------------------------------------------------------------------------
+TEST(load_missing_image_returns_error) {
+    CPU cpu;
+    EXPECT_EQ(cpu.cpu_init("/tmp/riscv_sim_definitely_missing.bin"),
+              (uint64_t)IOError);
+    EXPECT_TRUE(cpu.state.state != CPU_RUNNING); // must not start running
+}
+
+TEST(cache_stats_track_accesses) {
+    std::vector<uint32_t> prog = {
+        addi(T0, ZERO, 0x100), lui(A0, 0x10000), // a0 = RAM_Base
+        sw(T0, A0, 0), // store to RAM -> D-cache miss then hit
+        lw(A1, A0, 0), // load same word -> D-cache hit
+        enc_ebreak(),
+    };
+    RUN_PROGRAM(prog);
+    EXPECT_EQ(cpu.get_reg(A1), 0x100u);
+    EXPECT_TRUE(cpu.get_icache_stats().misses >= 1);
+    EXPECT_TRUE(cpu.get_dcache_stats().hits >= 1);
+}
+
+TEST(unmapped_addresses_fault) {
+    // Read and write outside every registered region must fault.
+    std::vector<uint32_t> prog = {
+        lui(A0, 0x40000), // 0x4000_0000, not mapped
+        lw(A1, A0, 0),
+        enc_ebreak(),
+    };
+    RUN_PROGRAM(prog);
+    EXPECT_EQ(cpu.state.state, CPU_ABORT);
+    EXPECT_EQ(cpu.state.halt_ret, (uint32_t)LoadAccessFault);
+}
