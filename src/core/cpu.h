@@ -48,6 +48,13 @@ public:
     void set_trace(bool on) { this->trace_on = on; }
     bool trace_enabled(void) const { return this->trace_on; }
 
+    const CacheStats &get_icache_stats(void) const {
+        return this->icache->get_stats();
+    }
+    const CacheStats &get_dcache_stats(void) const {
+        return this->bus->get_dcache_stats();
+    }
+
     // CPU state
     CPU_Info state;
 

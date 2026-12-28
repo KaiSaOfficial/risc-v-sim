@@ -5,11 +5,6 @@
 #include "memory/cache.h"
 #include "utils/debug.h"
 
-uint32_t I_Cache_Hits = 0;
-uint32_t I_Cache_Misses = 0;
-uint32_t D_Cache_Hits = 0;
-uint32_t D_Cache_Misses = 0;
-
 I_Cache::I_Cache(ROM *rom) : rom(rom) {
     if (this->rom == nullptr) {
         Error("I_Cache: null ROM device");
@@ -48,10 +43,10 @@ void I_Cache::fetch_instruction(uint32_t addr, uint32_t *instruction) {
 
     if (line->valid && line->tag == tag) {
         // Cache Hit!
-        I_Cache_Hits++;
+        this->stats.hits++;
     } else {
         // Cache Miss!
-        I_Cache_Misses++;
+        this->stats.misses++;
         // load the cache line from memory
         icache_load_line_from_rom(addr, index);
         // update the tag and valid bit
@@ -113,7 +108,7 @@ uint64_t D_Cache::D_cache_read(uint32_t addr, uint8_t size, uint64_t *values) {
     CacheLine *line = &this->cache_mem[index];
 
     if (!line->valid || line->tag != tag) { // Cache Miss
-        D_Cache_Misses++;
+        this->stats.misses++;
 
         // write-back policy: flush the dirty line to memory before replacing
         if (line->valid && line->dirty) {
@@ -126,7 +121,7 @@ uint64_t D_Cache::D_cache_read(uint32_t addr, uint8_t size, uint64_t *values) {
         line->valid = true;
         line->dirty = false; // the newly loaded line is clean
     } else {                 // Cache Hit
-        D_Cache_Hits++;
+        this->stats.hits++;
     }
 
     // read data from the cache line
@@ -154,7 +149,7 @@ uint64_t D_Cache::D_cache_write(uint32_t addr, uint8_t size,
     CacheLine *line = &this->cache_mem[index];
 
     if (!line->valid || line->tag != tag) { // Cache Miss
-        D_Cache_Misses++;
+        this->stats.misses++;
 
         // write-back policy: flush the dirty line to memory before replacing
         if (line->valid && line->dirty) {
@@ -167,7 +162,7 @@ uint64_t D_Cache::D_cache_write(uint32_t addr, uint8_t size,
         line->valid = true;
         line->dirty = true; // the newly loaded line is dirty
     } else {                // Cache Hit
-        D_Cache_Hits++;
+        this->stats.hits++;
         line->dirty = true; // mark as dirty
     }
 

@@ -36,6 +36,10 @@ public:
 
     ROM *get_rom(void) { return rom.get(); }
 
+    const CacheStats &get_dcache_stats(void) const {
+        return this->dcache->get_stats();
+    }
+
     uint64_t read(const uint64_t addr, const uint8_t size, uint64_t *values);
 
     uint64_t write(const uint64_t addr, const uint8_t size,

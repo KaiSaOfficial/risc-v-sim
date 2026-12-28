@@ -11,6 +11,12 @@
 #include "device/rom.h"
 #include "device/device.h"
 
+// Per-cache hit/miss statistics (no global state).
+struct CacheStats {
+    uint64_t hits = 0;
+    uint64_t misses = 0;
+};
+
 class I_Cache {
 private:
     constexpr static uint64_t CACHE_SIZE = 256;     // Cache Size 256KB
@@ -33,6 +39,8 @@ private:
     std::array<CacheLine, CACHE_LINE_NUM> cache_mem;
     ROM *const rom;
 
+    CacheStats stats;
+
     // constexpr static uint8_t NUM_WAYS = 2; // 2-way set associative
     // constexpr static uint8_t NUM_CACHE_LINES =
     //    (CACHE_SIZE / CACHE_LINE_SIZE); // 64 lines total
@@ -45,6 +53,8 @@ public:
     I_Cache(ROM *rom);
 
     void fetch_instruction(uint32_t addr, uint32_t *instruction);
+
+    const CacheStats &get_stats(void) const { return this->stats; }
 };
 
 class D_Cache : public Device {
@@ -69,6 +79,8 @@ private:
     std::array<CacheLine, CACHE_LINE_NUM> cache_mem;
     RAM *const ram;
 
+    CacheStats stats;
+
     // constexpr static uint8_t NUM_WAYS = 2; // 2-way set associative
     // constexpr static uint8_t NUM_CACHE_LINES =
     //    (CACHE_SIZE / CACHE_LINE_SIZE); // 64 lines total
@@ -89,6 +101,8 @@ public:
 
     uint64_t D_cache_read(uint32_t addr, uint8_t size, uint64_t *values);
     uint64_t D_cache_write(uint32_t addr, uint8_t size, uint64_t values);
+
+    const CacheStats &get_stats(void) const { return this->stats; }
 };
 
 #endif //__CACHE_H__
