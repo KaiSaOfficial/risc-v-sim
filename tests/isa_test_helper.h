@@ -3,6 +3,8 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <string>
 #include <vector>
 
 #include "core/cpu.h"
@@ -33,9 +35,9 @@ static inline uint32_t enc_s(int32_t imm, uint32_t rs2, uint32_t rs1,
 static inline uint32_t enc_b(int32_t imm, uint32_t rs2, uint32_t rs1,
                              uint32_t funct3) {
     uint32_t u = (uint32_t)imm;
-    return (((u >> 12) & 1) << 31) | (((u >> 5) & 0x3f) << 25) |
-           (rs2 << 20) | (rs1 << 15) | (funct3 << 12) |
-           (((u >> 1) & 0xf) << 8) | (((u >> 11) & 1) << 7) | 0x63u;
+    return (((u >> 12) & 1) << 31) | (((u >> 5) & 0x3f) << 25) | (rs2 << 20) |
+           (rs1 << 15) | (funct3 << 12) | (((u >> 1) & 0xf) << 8) |
+           (((u >> 11) & 1) << 7) | 0x63u;
 }
 
 static inline uint32_t enc_u(uint32_t imm20, uint32_t rd, uint32_t opcode) {
