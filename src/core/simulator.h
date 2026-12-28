@@ -17,6 +17,9 @@ public:
 
     void dump_regs(void) const;
 
+    CPU &get_cpu(void) { return cpu; }
+    const CPU &get_cpu(void) const { return cpu; }
+
     ~Simulator();
 };
 

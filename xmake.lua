@@ -36,3 +36,21 @@ target(project_name)
 on_run(function(target)
     os.exec("%s %s", target_dir.."/"..project_name..extension, RISCV_Bin)
 end)
+
+-- unit tests: link the emulator sources (minus main) with the test harness
+target("RISC_EMU_TEST")
+    set_toolchains("Complie")
+    set_kind("binary")
+    set_targetdir(target_dir)
+    set_objectdir(target_dir .. "/obj_test")
+    set_dependir(target_dir .. "/dep_test")
+
+    set_warnings("all")
+    set_languages("c11", "cxx17")
+    set_optimize("fastest")
+    add_files("./src/**.cc")
+    remove_files("./src/main.cc")
+    add_files("./tests/**.cc")
+    add_includedirs("./src", "./tests")
+
+    add_tests("isa")

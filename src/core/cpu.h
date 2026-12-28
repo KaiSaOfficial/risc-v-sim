@@ -35,6 +35,9 @@ public:
 
     void debug_reg(void) const;
 
+    uint32_t get_reg(uint32_t idx) const { return this->reg[idx]; }
+    uint32_t get_pc(void) const { return this->pc; }
+
     // CPU state
     CPU_Info state;
 
