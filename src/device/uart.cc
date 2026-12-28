@@ -1,7 +1,7 @@
-#include "./device/device.h"
-#include "./device/uart.h"
+#include "device/device.h"
+#include "device/uart.h"
 
-#include "debug.h"
+#include "utils/debug.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstring>

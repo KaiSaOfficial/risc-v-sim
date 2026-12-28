@@ -31,7 +31,7 @@ target(project_name)
     set_languages("c11", "cxx17")
     set_optimize("fastest")
     add_files("./src/**.cc")
-    add_includedirs("./include", "./include/utils", "./include/ISA")
+    add_includedirs("./src")
 
 on_run(function(target)
     os.exec("%s %s", target_dir.."/"..project_name..extension, RISCV_Bin)

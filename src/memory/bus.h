@@ -1,10 +1,10 @@
 #ifndef __BUS_H__
 #define __BUS_H__
 
-#include "./device/device.h"
-#include "./device/mem.h"
-#include "./device/uart.h"
-#include "cache.h"
+#include "device/device.h"
+#include "device/rom.h"
+#include "device/uart.h"
+#include "memory/cache.h"
 
 class Bus {
 private:

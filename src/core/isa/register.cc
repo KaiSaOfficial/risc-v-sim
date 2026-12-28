@@ -1,7 +1,7 @@
 #include <cstdint>
-#include "debug.h"
+#include "utils/debug.h"
 
-#include "register.h"
+#include "core/isa/register.h"
 
 // RISCV 32IM Reg Name
 const char *regs[] = {"$0", "ra", "sp",  "gp",  "tp", "t0", "t1", "t2",

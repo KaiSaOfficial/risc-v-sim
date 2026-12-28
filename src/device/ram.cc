@@ -1,7 +1,7 @@
-#include "./device/device.h"
-#include "./device/ram.h"
+#include "device/device.h"
+#include "device/ram.h"
 
-#include "debug.h"
+#include "utils/debug.h"
 #include <cstring>
 
 RAM::RAM(void) : PRT_RAM(new uint8_t[this->RAM_SIZE]) {

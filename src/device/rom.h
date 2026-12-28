@@ -1,7 +1,7 @@
 #ifndef __ROM_H__
 #define __ROM_H__
 
-#include "device.h"
+#include "device/device.h"
 
 // ROM Construction
 class ROM {

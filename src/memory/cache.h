@@ -4,11 +4,11 @@
 #include <bits/stdint-uintn.h>
 #include <cstdint>
 
-#include "utils.h"
-#include "register.h"
+#include "utils/utils.h"
+#include "core/isa/register.h"
 
-#include "./device/ram.h"
-#include "./device/device.h"
+#include "device/ram.h"
+#include "device/device.h"
 
 class I_Cache {
 private:

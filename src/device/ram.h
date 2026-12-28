@@ -1,7 +1,7 @@
 #ifndef __RAM_H__
 #define __RAM_H__
 
-#include "device.h"
+#include "device/device.h"
 
 // ROM Construction
 class RAM {

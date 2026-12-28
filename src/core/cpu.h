@@ -2,10 +2,10 @@
 #define __CPU_H__
 
 #include <cstdint>
-#include "utils.h"
-#include "cache.h"
-#include "bus.h"
-#include "register.h"
+#include "utils/utils.h"
+#include "memory/cache.h"
+#include "memory/bus.h"
+#include "core/isa/register.h"
 
 class Cpu {
 private:

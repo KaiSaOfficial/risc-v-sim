@@ -1,7 +1,7 @@
 #ifndef __DEVICE_H__
 #define __DEVICE_H__
 
-#include "utils.h"
+#include "utils/utils.h"
 
 #define FLASH_Base 0x0800'0000u
 #define FLASH_Size 0x0010'0000u

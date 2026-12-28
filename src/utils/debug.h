@@ -1,7 +1,7 @@
 #ifndef __DEBUG_H__
 #define __DEBUG_H__
 
-#include "utils.h"
+#include "utils/utils.h"
 
 #define Error(format, ...)                                                     \
     _Log(ANSI_FMT("[%s:%d %s] " format, ANSI_FG_RED) "\n", __FILE__, __LINE__, \

@@ -1,6 +1,6 @@
-#include "bus.h"
-#include "cache.h"
-#include "debug.h"
+#include "memory/bus.h"
+#include "memory/cache.h"
+#include "utils/debug.h"
 
 ROM* Bus::rom = nullptr;
 D_Cache* Bus::dcache = nullptr;

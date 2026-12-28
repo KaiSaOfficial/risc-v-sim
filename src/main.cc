@@ -1,6 +1,6 @@
-#include "cpu.h"
-#include "utils.h"
-#include "debug.h"
+#include "core/cpu.h"
+#include "utils/utils.h"
+#include "utils/debug.h"
 
 extern uint32_t I_Cache_Hits;
 extern uint32_t I_Cache_Misses;

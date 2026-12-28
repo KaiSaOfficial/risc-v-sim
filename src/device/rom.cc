@@ -1,8 +1,8 @@
-#include "./device/device.h"
-#include "./device/mem.h"
+#include "device/device.h"
+#include "device/rom.h"
 
 #include "cstring"
-#include "debug.h"
+#include "utils/debug.h"
 
 ROM::ROM(void) : PRT_MEM(new uint8_t[this->DRAM_SIZE]) {
     assert(PRT_MEM != nullptr);

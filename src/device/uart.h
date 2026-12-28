@@ -1,7 +1,7 @@
 #ifndef __UART_H__
 #define __UART_H__
 
-#include "device.h"
+#include "device/device.h"
 
 // UART Construction
 class UART {

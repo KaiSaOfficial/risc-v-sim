@@ -1,12 +1,12 @@
 #include <cstdint>
 #include <cstring>
 
-#include "cache.h"
-#include "utils.h"
-#include "cpu.h"
-#include "inst.h"
-#include "decoder.h"
-#include "debug.h"
+#include "memory/cache.h"
+#include "utils/utils.h"
+#include "core/cpu.h"
+#include "core/isa/inst.h"
+#include "core/isa/decoder.h"
+#include "utils/debug.h"
 
 void set_nemu_state(Cpu *cpu, CPU_State state, uint32_t pc, uint32_t halt_ret) {
     cpu->state.state = state;
