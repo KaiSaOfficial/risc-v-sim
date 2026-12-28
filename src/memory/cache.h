@@ -8,6 +8,7 @@
 #include "core/isa/register.h"
 
 #include "device/ram.h"
+#include "device/rom.h"
 #include "device/device.h"
 
 class I_Cache {
@@ -30,6 +31,7 @@ private:
     } CacheLine;
 
     CacheLine *const CACHE_MEM;
+    ROM *const rom;
 
     // constexpr static uint8_t NUM_WAYS = 2; // 2路组相联
     // constexpr static uint8_t NUM_CACHE_LINES =
@@ -40,7 +42,7 @@ private:
     void icache_load_line_from_rom(uint32_t addr, uint32_t index);
 
 public:
-    I_Cache(void);
+    I_Cache(ROM *rom);
     ~I_Cache(void);
 
     void fetch_instruction(uint32_t addr, uint32_t *instruction);
@@ -66,7 +68,7 @@ private:
     } CacheLine;
 
     CacheLine *const CACHE_MEM;
-    static RAM *ram;
+    RAM *const ram;
 
     // constexpr static uint8_t NUM_WAYS = 2; // 2路组相联
     // constexpr static uint8_t NUM_CACHE_LINES =
@@ -78,7 +80,7 @@ private:
     void dcache_load_line_from_ram(uint32_t addr, uint32_t index);
 
 public:
-    D_Cache(void);
+    D_Cache(RAM *ram);
     ~D_Cache(void);
 
     uint64_t D_cache_read(uint32_t addr, uint8_t size, uint64_t *values);

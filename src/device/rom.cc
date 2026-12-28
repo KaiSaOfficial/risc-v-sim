@@ -31,8 +31,7 @@ uint64_t ROM::load_bin(const char *filename) {
     return size;
 }
 
-uint64_t ROM::read(const uint64_t addr, const uint8_t size,
-                   uint64_t *values) const {
+uint64_t ROM::read(const uint64_t addr, const uint8_t size, uint64_t *values) {
     uint64_t value = 0x0000;
 
     if (size != 8 && size != 16 && size != 32 && size != 64) {

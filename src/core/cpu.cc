@@ -8,16 +8,17 @@
 #include "core/isa/decoder.h"
 #include "utils/debug.h"
 
-void set_nemu_state(Cpu *cpu, CPU_State state, uint32_t pc, uint32_t halt_ret) {
+void set_nemu_state(CPU *cpu, CPU_State state, uint32_t pc, uint32_t halt_ret) {
     cpu->state.state = state;
     cpu->state.halt_pc = pc;
     cpu->state.halt_ret = halt_ret;
 }
 
-Cpu::Cpu(void) : bus(new Bus), icache(new I_Cache), reg(new uint32_t[32]) {
+CPU::CPU(void)
+    : bus(new Bus), icache(new I_Cache(bus->get_rom())), reg(new uint32_t[32]) {
     assert(this->reg != nullptr);
 
-    memset((void *)(this->reg), 0x0000'0000, 32);
+    memset((void *)(this->reg), 0x0000'0000, 32 * sizeof(uint32_t));
     Log("physical reg area [%p, %p]", this->reg, this->reg + 32);
 
     this->pc = 0x0800'0000;
@@ -25,7 +26,7 @@ Cpu::Cpu(void) : bus(new Bus), icache(new I_Cache), reg(new uint32_t[32]) {
     set_nemu_state(this, CPU_STOP, 0x0800'0000, 0x8000'0000);
 }
 
-void Cpu::cpu_init(const char *filename) {
+void CPU::cpu_init(const char *filename) {
     // load Bin
     this->bus->init(filename);
 
@@ -35,9 +36,9 @@ void Cpu::cpu_init(const char *filename) {
     set_nemu_state(this, CPU_RUNNING, 0x0800'0000, 0x8000'0000);
 }
 
-void Cpu::ifetch(uint32_t *ins) { icache->fetch_instruction(pc, ins); }
+void CPU::ifetch(uint32_t *ins) { icache->fetch_instruction(pc, ins); }
 
-inline void Cpu::decode_operand(uint32_t instruction, uint32_t *rd,
+inline void CPU::decode_operand(uint32_t instruction, uint32_t *rd,
                                 uint32_t *src1, uint32_t *src2, uint32_t *imm,
                                 int32_t type) {
     uint8_t rs1 = (instruction >> 15) & 0x1f;
@@ -116,7 +117,7 @@ inline void Cpu::decode_operand(uint32_t instruction, uint32_t *rd,
     }
 }
 
-void Cpu::decode_exec(const uint32_t ins) {
+void CPU::decode_exec(const uint32_t ins) {
     uint32_t rd = 0;
     uint32_t src1 = 0, src2 = 0;
     uint32_t imm = 0;
@@ -239,9 +240,9 @@ void Cpu::decode_exec(const uint32_t ins) {
     this->pc = dnpc;
 };
 
-void Cpu::debug_reg(void) const { reg_display(this->reg); }
+void CPU::debug_reg(void) const { reg_display(this->reg); }
 
-Cpu::~Cpu() {
+CPU::~CPU() {
     delete bus;
     delete icache;
 

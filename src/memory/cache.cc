@@ -6,15 +6,15 @@
 #include "memory/cache.h"
 #include "utils/debug.h"
 
-RAM *D_Cache::ram = nullptr;
-
 uint32_t I_Cache_Hits = 0;
 uint32_t I_Cache_Misses = 0;
 uint32_t D_Cache_Hits = 0;
 uint32_t D_Cache_Misses = 0;
 
-I_Cache::I_Cache(void) : CACHE_MEM(new CacheLine[CACHE_LINE_NUM]) {
+I_Cache::I_Cache(ROM *rom)
+    : CACHE_MEM(new CacheLine[CACHE_LINE_NUM]), rom(rom) {
     assert(this->CACHE_MEM != nullptr);
+    assert(this->rom != nullptr);
 
     for (uint64_t i = 0; i < CACHE_LINE_NUM; i++) {
         this->CACHE_MEM[i].tag = 0x0000'0000;
@@ -33,7 +33,7 @@ inline void I_Cache::icache_load_line_from_rom(uint32_t addr, uint32_t index) {
         uint64_t value = 0x0000'0000;
         if ((line_start_addr + i) >= FLASH_Base &&
             (line_start_addr + i) < FLASH_Base + FLASH_Size) {
-            Bus::read(line_start_addr + i, 8, &value);
+            rom->read(line_start_addr + i, 8, &value);
             this->CACHE_MEM[index].data[i] = value;
         }
     }
@@ -64,9 +64,10 @@ void I_Cache::fetch_instruction(uint32_t addr, uint32_t *instruction) {
 
 I_Cache::~I_Cache(void) { delete[] CACHE_MEM; }
 
-D_Cache::D_Cache(void) : CACHE_MEM(new CacheLine[CACHE_LINE_NUM]) {
+D_Cache::D_Cache(RAM *ram)
+    : CACHE_MEM(new CacheLine[CACHE_LINE_NUM]), ram(ram) {
     assert(this->CACHE_MEM != nullptr);
-    ram = new RAM();
+    assert(this->ram != nullptr);
 
     for (uint8_t i = 0; i < CACHE_LINE_NUM; i++) {
         this->CACHE_MEM[i].tag = 0x0000'0000;
@@ -185,7 +186,4 @@ uint64_t D_Cache::D_cache_write(uint32_t addr, uint8_t size,
     return OK;
 }
 
-D_Cache::~D_Cache(void) {
-    delete[] CACHE_MEM;
-    delete ram;
-}
+D_Cache::~D_Cache(void) { delete[] CACHE_MEM; }

@@ -2,13 +2,10 @@
 #include "memory/cache.h"
 #include "utils/debug.h"
 
-ROM* Bus::rom = nullptr;
-D_Cache* Bus::dcache = nullptr;
-UART* Bus::uart = nullptr;
-
 Bus::Bus() {
     rom = new ROM();
-    dcache = new D_Cache();
+    ram = new RAM();
+    dcache = new D_Cache(ram);
     uart = new UART();
 
     Log("Bus");
@@ -43,6 +40,7 @@ uint64_t Bus::write(const uint64_t addr, const uint8_t size, uint64_t values) {
 
 Bus::~Bus() {
     delete rom;
+    delete ram;
     delete dcache;
     delete uart;
 }

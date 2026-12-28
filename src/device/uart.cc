@@ -15,8 +15,7 @@ UART::UART(void) : PRT_UART(new uint8_t[this->UART_SIZE]) {
     Log("physical memory area [%p, %p]", PRT_UART, PRT_UART + this->UART_SIZE);
 };
 
-uint64_t UART::read(const uint64_t addr, const uint8_t size,
-                    uint64_t *values) const {
+uint64_t UART::read(const uint64_t addr, const uint8_t size, uint64_t *values) {
     uint64_t value = 0x0000;
 
     if (size != 8 && size != 16 && size != 32 && size != 64) {

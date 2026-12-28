@@ -24,4 +24,16 @@
 #define StoreAMOAccessFault -2
 #define IllegalInstruction -3
 
+// Base class for all memory-mapped devices on the bus.
+class Device {
+public:
+    virtual ~Device(void) = default;
+
+    virtual uint64_t read(const uint64_t addr, const uint8_t size,
+                          uint64_t *values) = 0;
+
+    virtual uint64_t write(const uint64_t addr, const uint8_t size,
+                           const uint64_t values) = 0;
+};
+
 #endif //__DEVICE_H__

@@ -7,7 +7,7 @@
 #include "memory/bus.h"
 #include "core/isa/register.h"
 
-class Cpu {
+class CPU {
 private:
     // Bus file
     Bus *const bus;
@@ -21,7 +21,7 @@ private:
                         uint32_t *src2, uint32_t *imm, int32_t type);
 
 public:
-    Cpu();
+    CPU();
 
     // Load program && init Reg and ROM
     void cpu_init(const char *filename);
@@ -36,7 +36,7 @@ public:
     // CPU state
     CPU_Info state;
 
-    ~Cpu();
+    ~CPU();
 };
 
 #endif //__CPU_H__

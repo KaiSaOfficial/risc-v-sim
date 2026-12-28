@@ -3,25 +3,28 @@
 
 #include "device/device.h"
 #include "device/rom.h"
+#include "device/ram.h"
 #include "device/uart.h"
 #include "memory/cache.h"
 
 class Bus {
 private:
-    static ROM *rom;
-    static D_Cache *dcache;
-    static UART *uart;
+    ROM *rom;
+    RAM *ram;
+    D_Cache *dcache;
+    UART *uart;
 
 public:
     Bus();
 
     void init(const char *filename);
 
-    static uint64_t read(const uint64_t addr, const uint8_t size,
-                         uint64_t *values);
+    ROM *get_rom(void) { return rom; }
 
-    static uint64_t write(const uint64_t addr, const uint8_t size,
-                          const uint64_t values);
+    uint64_t read(const uint64_t addr, const uint8_t size, uint64_t *values);
+
+    uint64_t write(const uint64_t addr, const uint8_t size,
+                   const uint64_t values);
 
     ~Bus();
 };
