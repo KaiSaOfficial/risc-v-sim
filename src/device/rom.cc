@@ -4,13 +4,12 @@
 #include "cstring"
 #include "utils/debug.h"
 
-ROM::ROM(void) : PRT_MEM(new uint8_t[this->DRAM_SIZE]) {
-    assert(PRT_MEM != nullptr);
-
-    std::memset((void *)PRT_MEM, 0x00, this->DRAM_SIZE);
+ROM::ROM(void) {
+    this->mem.fill(0x00);
 
     Log("device name: %s", "FLASH");
-    Log("physical memory area [%p, %p]", PRT_MEM, PRT_MEM + this->DRAM_SIZE);
+    Log("physical memory area [%p, %p]", this->mem.data(),
+        this->mem.data() + this->mem.size());
 };
 
 uint64_t ROM::load_bin(const char *filename) {
@@ -23,7 +22,7 @@ uint64_t ROM::load_bin(const char *filename) {
     Log("The image is %s, size = %ld", filename, size);
 
     fseek(file, 0, SEEK_SET);
-    int ret = fread((void *)(this->PRT_MEM), sizeof(uint8_t), size, file);
+    int ret = fread((void *)(this->mem.data()), sizeof(uint8_t), size, file);
 
     assert(ret == size);
     fclose(file);
@@ -43,7 +42,7 @@ uint64_t ROM::read(const uint64_t addr, const uint8_t size, uint64_t *values) {
     uint64_t index = addr - this->DRAM_BASE;
 
     for (uint8_t i = 0; i < nbytes; i++) {
-        value |= static_cast<uint64_t>(*(this->PRT_MEM + index + i) << (i * 8));
+        value |= static_cast<uint64_t>(this->mem[index + i] << (i * 8));
     }
 
     *values = value;
@@ -63,10 +62,9 @@ uint64_t ROM::write(const uint64_t addr, const uint8_t size,
 
     for (uint8_t i = 0; i < nbytes; i++) {
         uint8_t offset = 8 * i;
-        *(this->PRT_MEM + index + i) = ((value >> offset) & 0xFF);
+        this->mem[index + i] = ((value >> offset) & 0xFF);
     }
 
     return OK;
 };
 
-ROM::~ROM() { delete[] PRT_MEM; }

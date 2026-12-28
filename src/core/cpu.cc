@@ -1,5 +1,7 @@
+#include <array>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 
 #include "memory/cache.h"
 #include "utils/utils.h"
@@ -53,14 +55,13 @@ void CPU::raise_fault(uint64_t cause) {
 }
 
 CPU::CPU(void)
-    : bus(new Bus),
-      icache(new I_Cache(bus->get_rom())),
-      reg(new uint32_t[32]),
+    : bus(std::make_unique<Bus>()),
+      icache(std::make_unique<I_Cache>(bus->get_rom())),
+      reg(),
       trace_on(false) {
-    assert(this->reg != nullptr);
-
-    memset((void *)(this->reg), 0x0000'0000, 32 * sizeof(uint32_t));
-    Log("physical reg area [%p, %p]", this->reg, this->reg + 32);
+    this->reg.fill(0x0000'0000);
+    Log("physical reg area [%p, %p]", this->reg.data(),
+        this->reg.data() + this->reg.size());
 
     this->pc = 0x0800'0000;
 
@@ -323,11 +324,4 @@ void CPU::decode_exec(const uint32_t ins) {
     }
 };
 
-void CPU::debug_reg(void) const { reg_display(this->reg); }
-
-CPU::~CPU() {
-    delete bus;
-    delete icache;
-
-    delete[] reg;
-}
+void CPU::debug_reg(void) const { reg_display(this->reg.data()); }

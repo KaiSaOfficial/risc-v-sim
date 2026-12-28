@@ -1,7 +1,7 @@
 #ifndef __CACHE_H__
 #define __CACHE_H__
 
-#include <bits/stdint-uintn.h>
+#include <array>
 #include <cstdint>
 
 #include "utils/utils.h"
@@ -24,13 +24,13 @@ private:
         (1 << CACHE_LINE_OFFSET_BITS) - 1; // 0
 
     typedef struct CacheLine {
-        uint32_t tag;                  // Tag bits
-        uint8_t data[CACHE_LINE_SIZE]; // Data bytes
-        bool valid;                    // Valid bit
-        bool dirty;                    // Dirty bit
+        uint32_t tag = 0;                          // Tag bits
+        std::array<uint8_t, CACHE_LINE_SIZE> data; // Data bytes
+        bool valid = false;                        // Valid bit
+        bool dirty = false;                        // Dirty bit
     } CacheLine;
 
-    CacheLine *const CACHE_MEM;
+    std::array<CacheLine, CACHE_LINE_NUM> cache_mem;
     ROM *const rom;
 
     // constexpr static uint8_t NUM_WAYS = 2; // 2-way set associative
@@ -43,7 +43,6 @@ private:
 
 public:
     I_Cache(ROM *rom);
-    ~I_Cache(void);
 
     void fetch_instruction(uint32_t addr, uint32_t *instruction);
 };
@@ -61,13 +60,13 @@ private:
         (1 << CACHE_LINE_OFFSET_BITS) - 1; // 0
 
     typedef struct CacheLine {
-        uint32_t tag;                  // Tag bits
-        uint8_t data[CACHE_LINE_SIZE]; // Data bytes
-        bool valid;                    // Valid bit
-        bool dirty;                    // Dirty bit
+        uint32_t tag = 0;                          // Tag bits
+        std::array<uint8_t, CACHE_LINE_SIZE> data; // Data bytes
+        bool valid = false;                        // Valid bit
+        bool dirty = false;                        // Dirty bit
     } CacheLine;
 
-    CacheLine *const CACHE_MEM;
+    std::array<CacheLine, CACHE_LINE_NUM> cache_mem;
     RAM *const ram;
 
     // constexpr static uint8_t NUM_WAYS = 2; // 2-way set associative
@@ -81,7 +80,6 @@ private:
 
 public:
     D_Cache(RAM *ram);
-    ~D_Cache(void);
 
     uint64_t D_cache_read(uint32_t addr, uint8_t size, uint64_t *values);
     uint64_t D_cache_write(uint32_t addr, uint8_t size, uint64_t values);

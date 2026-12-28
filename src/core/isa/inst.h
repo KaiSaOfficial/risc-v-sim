@@ -4,7 +4,7 @@
 #include <cstdint>
 #include "utils/utils.h"
 
-#define R(i) (*(this->reg + i))
+#define R(i) (this->reg[i])
 #define Mr (this->bus->read)
 #define Mw (this->bus->write)
 

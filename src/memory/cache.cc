@@ -11,20 +11,18 @@ uint32_t I_Cache_Misses = 0;
 uint32_t D_Cache_Hits = 0;
 uint32_t D_Cache_Misses = 0;
 
-I_Cache::I_Cache(ROM *rom)
-    : CACHE_MEM(new CacheLine[CACHE_LINE_NUM]), rom(rom) {
-    assert(this->CACHE_MEM != nullptr);
+I_Cache::I_Cache(ROM *rom) : rom(rom) {
     assert(this->rom != nullptr);
 
-    for (uint64_t i = 0; i < CACHE_LINE_NUM; i++) {
-        this->CACHE_MEM[i].tag = 0x0000'0000;
-        this->CACHE_MEM[i].valid = false;
-        this->CACHE_MEM[i].dirty = false;
-        memset(this->CACHE_MEM[i].data, 0x00, CACHE_LINE_SIZE);
+    for (auto &line : this->cache_mem) {
+        line.tag = 0x0000'0000;
+        line.valid = false;
+        line.dirty = false;
+        line.data.fill(0x00);
     }
 
-    Log("cache area [%p, %p]", this->CACHE_MEM,
-        this->CACHE_MEM + CACHE_LINE_NUM);
+    Log("cache area [%p, %p]", this->cache_mem.data(),
+        this->cache_mem.data() + this->cache_mem.size());
 }
 
 inline void I_Cache::icache_load_line_from_rom(uint32_t addr, uint32_t index) {
@@ -34,7 +32,7 @@ inline void I_Cache::icache_load_line_from_rom(uint32_t addr, uint32_t index) {
         if ((line_start_addr + i) >= FLASH_Base &&
             (line_start_addr + i) < FLASH_Base + FLASH_Size) {
             rom->read(line_start_addr + i, 8, &value);
-            this->CACHE_MEM[index].data[i] = value;
+            this->cache_mem[index].data[i] = value;
         }
     }
 }
@@ -44,7 +42,7 @@ void I_Cache::fetch_instruction(uint32_t addr, uint32_t *instruction) {
     uint32_t index = (addr >> CACHE_LINE_OFFSET_BITS) & (CACHE_LINE_NUM - 1);
     uint32_t tag = addr >> (CACHE_LINE_OFFSET_BITS + CACHE_INDEX_BITS);
 
-    CacheLine *line = &(this->CACHE_MEM[index]);
+    CacheLine *line = &this->cache_mem[index];
 
     if (line->valid && line->tag == tag) {
         // Cache Hit!
@@ -59,25 +57,21 @@ void I_Cache::fetch_instruction(uint32_t addr, uint32_t *instruction) {
         line->valid = true;
     }
 
-    *instruction = *(uint32_t *)(line->data + offset);
+    *instruction = *(uint32_t *)(line->data.data() + offset);
 }
 
-I_Cache::~I_Cache(void) { delete[] CACHE_MEM; }
-
-D_Cache::D_Cache(RAM *ram)
-    : CACHE_MEM(new CacheLine[CACHE_LINE_NUM]), ram(ram) {
-    assert(this->CACHE_MEM != nullptr);
+D_Cache::D_Cache(RAM *ram) : ram(ram) {
     assert(this->ram != nullptr);
 
-    for (uint8_t i = 0; i < CACHE_LINE_NUM; i++) {
-        this->CACHE_MEM[i].tag = 0x0000'0000;
-        this->CACHE_MEM[i].valid = false;
-        this->CACHE_MEM[i].dirty = false;
-        memset(this->CACHE_MEM[i].data, 0x00, CACHE_LINE_SIZE);
+    for (auto &line : this->cache_mem) {
+        line.tag = 0x0000'0000;
+        line.valid = false;
+        line.dirty = false;
+        line.data.fill(0x00);
     }
 
-    Log("D_cache area [%p, %p]", this->CACHE_MEM,
-        this->CACHE_MEM + CACHE_LINE_NUM);
+    Log("D_cache area [%p, %p]", this->cache_mem.data(),
+        this->cache_mem.data() + this->cache_mem.size());
 }
 
 inline void D_Cache::dcache_write_back_to_ram(uint32_t old_tag,
@@ -89,7 +83,7 @@ inline void D_Cache::dcache_write_back_to_ram(uint32_t old_tag,
     for (uint8_t i = 0; i < CACHE_LINE_SIZE; i++) {
         if ((line_start_addr + i) >= RAM_Base &&
             (line_start_addr + i) < RAM_Base + RAM_Size) {
-            ram->write(line_start_addr + i, 8, this->CACHE_MEM[index].data[i]);
+            ram->write(line_start_addr + i, 8, this->cache_mem[index].data[i]);
         }
     }
 }
@@ -102,7 +96,7 @@ inline void D_Cache::dcache_load_line_from_ram(uint32_t addr, uint32_t index) {
         if ((line_start_addr + i) >= RAM_Base &&
             (line_start_addr + i) < RAM_Base + RAM_Size) {
             ram->read(line_start_addr + i, 8, &value);
-            this->CACHE_MEM[index].data[i] = value;
+            this->cache_mem[index].data[i] = value;
         }
     }
 }
@@ -112,7 +106,7 @@ uint64_t D_Cache::D_cache_read(uint32_t addr, uint8_t size, uint64_t *values) {
     uint32_t index = (addr >> CACHE_LINE_OFFSET_BITS) & (CACHE_LINE_NUM - 1);
     uint32_t tag = addr >> (CACHE_LINE_OFFSET_BITS + CACHE_INDEX_BITS);
 
-    CacheLine *line = &(this->CACHE_MEM[index]);
+    CacheLine *line = &this->cache_mem[index];
 
     if (!line->valid || line->tag != tag) { // Cache Miss
         D_Cache_Misses++;
@@ -135,11 +129,11 @@ uint64_t D_Cache::D_cache_read(uint32_t addr, uint8_t size, uint64_t *values) {
     uint32_t data = 0;
 
     if (size == 32) {
-        data = *(uint32_t *)(line->data + offset);
+        data = *(uint32_t *)(line->data.data() + offset);
     } else if (size == 16) {
-        data = *(uint16_t *)(line->data + offset);
+        data = *(uint16_t *)(line->data.data() + offset);
     } else if (size == 8) {
-        data = *(uint8_t *)(line->data + offset);
+        data = *(uint8_t *)(line->data.data() + offset);
     }
 
     *values = data;
@@ -153,7 +147,7 @@ uint64_t D_Cache::D_cache_write(uint32_t addr, uint8_t size,
     uint32_t index = (addr >> CACHE_LINE_OFFSET_BITS) & (CACHE_LINE_NUM - 1);
     uint32_t tag = addr >> (CACHE_LINE_OFFSET_BITS + CACHE_INDEX_BITS);
 
-    CacheLine *line = &(this->CACHE_MEM[index]);
+    CacheLine *line = &this->cache_mem[index];
 
     if (!line->valid || line->tag != tag) { // Cache Miss
         D_Cache_Misses++;
@@ -176,14 +170,12 @@ uint64_t D_Cache::D_cache_write(uint32_t addr, uint8_t size,
     uint32_t data = (uint32_t)values;
     // write the data into the cache line
     if (size == 32) {
-        *(uint32_t *)(line->data + offset) = data;
+        *(uint32_t *)(line->data.data() + offset) = data;
     } else if (size == 16) {
-        *(uint16_t *)(line->data + offset) = data;
+        *(uint16_t *)(line->data.data() + offset) = data;
     } else if (size == 8) {
-        *(uint8_t *)(line->data + offset) = data;
+        *(uint8_t *)(line->data.data() + offset) = data;
     }
 
     return OK;
 }
-
-D_Cache::~D_Cache(void) { delete[] CACHE_MEM; }

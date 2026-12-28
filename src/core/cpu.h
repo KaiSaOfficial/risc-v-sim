@@ -1,7 +1,10 @@
 #ifndef __CPU_H__
 #define __CPU_H__
 
+#include <array>
 #include <cstdint>
+#include <memory>
+
 #include "utils/utils.h"
 #include "memory/cache.h"
 #include "memory/bus.h"
@@ -9,12 +12,12 @@
 
 class CPU {
 private:
-    // Bus file
-    Bus *const bus;
-    I_Cache *const icache;
+    // Bus and instruction cache, owned by the CPU.
+    std::unique_ptr<Bus> bus;
+    std::unique_ptr<I_Cache> icache;
 
     // Register Files
-    uint32_t *const reg;
+    std::array<uint32_t, 32> reg;
     uint32_t pc;
 
     // Instruction execution trace (NEMU-style itrace) switch
@@ -48,7 +51,7 @@ public:
     // CPU state
     CPU_Info state;
 
-    ~CPU();
+    ~CPU() = default;
 };
 
 #endif //__CPU_H__
