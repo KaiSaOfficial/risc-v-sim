@@ -48,4 +48,3 @@ uint64_t RAM::write(const uint64_t addr, const uint8_t size,
 
     return OK;
 };
-

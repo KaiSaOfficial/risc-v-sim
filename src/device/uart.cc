@@ -60,4 +60,3 @@ uint64_t UART::write(const uint64_t addr, const uint8_t size,
     this->mem[0x00] |= (1 << 1);
     return OK;
 };
-
