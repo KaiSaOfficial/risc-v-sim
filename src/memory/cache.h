@@ -110,9 +110,6 @@ public:
     uint64_t write(const uint64_t addr, const uint8_t size,
                    const uint64_t values) override;
 
-    uint64_t D_cache_read(uint32_t addr, uint8_t size, uint64_t *values);
-    uint64_t D_cache_write(uint32_t addr, uint8_t size, uint64_t values);
-
     const CacheStats &get_stats(void) const { return this->stats; }
 };
 

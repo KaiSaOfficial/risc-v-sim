@@ -128,8 +128,9 @@ void D_Cache::dcache_load_line_from_ram(uint32_t addr, uint32_t index) {
     ram->read_block(line_start_addr, line.data.data(), nbytes);
 }
 
-uint64_t D_Cache::D_cache_read(uint32_t addr, uint8_t size,
-                               uint64_t *values) {
+uint64_t D_Cache::read(const uint64_t raw_addr, const uint8_t size,
+                       uint64_t *values) {
+    uint32_t addr = static_cast<uint32_t>(raw_addr);
     uint32_t nbytes = size / 8;
     uint32_t offset = addr & CACHE_OFFSET_MASK;
 
@@ -139,7 +140,7 @@ uint64_t D_Cache::D_cache_read(uint32_t addr, uint8_t size,
         uint64_t result = 0;
         for (uint32_t i = 0; i < nbytes; i++) {
             uint64_t byte = 0;
-            uint64_t err = this->D_cache_read(addr + i, 8, &byte);
+            uint64_t err = this->read(addr + i, 8, &byte);
             if (err != OK) {
                 return err;
             }
@@ -183,8 +184,9 @@ uint64_t D_Cache::D_cache_read(uint32_t addr, uint8_t size,
     return OK;
 }
 
-uint64_t D_Cache::D_cache_write(uint32_t addr, uint8_t size,
-                                const uint64_t values) {
+uint64_t D_Cache::write(const uint64_t raw_addr, const uint8_t size,
+                        const uint64_t values) {
+    uint32_t addr = static_cast<uint32_t>(raw_addr);
     uint32_t nbytes = size / 8;
     uint32_t offset = addr & CACHE_OFFSET_MASK;
 
@@ -192,7 +194,7 @@ uint64_t D_Cache::D_cache_write(uint32_t addr, uint8_t size,
         // The access straddles two cache lines: split it into byte accesses.
         for (uint32_t i = 0; i < nbytes; i++) {
             uint64_t err =
-                this->D_cache_write(addr + i, 8, (values >> (i * 8)) & 0xff);
+                this->write(addr + i, 8, (values >> (i * 8)) & 0xff);
             if (err != OK) {
                 return err;
             }
@@ -229,14 +231,4 @@ uint64_t D_Cache::D_cache_write(uint32_t addr, uint8_t size,
     }
 
     return OK;
-}
-
-uint64_t D_Cache::read(const uint64_t addr, const uint8_t size,
-                       uint64_t *values) {
-    return D_cache_read(static_cast<uint32_t>(addr), size, values);
-}
-
-uint64_t D_Cache::write(const uint64_t addr, const uint8_t size,
-                        const uint64_t values) {
-    return D_cache_write(static_cast<uint32_t>(addr), size, values);
 }
