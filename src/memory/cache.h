@@ -17,17 +17,31 @@ struct CacheStats {
     uint64_t misses = 0;
 };
 
+// Shared geometry for the instruction and data caches.
+namespace CacheGeometry {
+constexpr uint64_t SIZE = 32 * 1024;       // 32 KB total
+constexpr uint64_t LINE_SIZE = 32;         // 32 B per line
+constexpr uint64_t LINE_NUM = SIZE / LINE_SIZE;
+constexpr uint64_t LINE_OFFSET_BITS = 5;   // 2 ^ 5 = 32
+constexpr uint64_t INDEX_BITS = 10;        // 2 ^ 10 = 1024
+constexpr uint64_t OFFSET_MASK = LINE_SIZE - 1;
+
+static_assert(LINE_SIZE == (1u << LINE_OFFSET_BITS),
+              "LINE_OFFSET_BITS must match LINE_SIZE");
+static_assert(LINE_NUM == (1u << INDEX_BITS),
+              "INDEX_BITS must match the number of cache lines");
+static_assert((SIZE % LINE_SIZE) == 0,
+              "CACHE_SIZE must be a multiple of CACHE_LINE_SIZE");
+} // namespace CacheGeometry
+
 class I_Cache {
 private:
-    constexpr static uint64_t CACHE_SIZE = 256;     // Cache Size 256KB
-    constexpr static uint64_t CACHE_LINE_SIZE = 16; // CacheLine Size 16KB
-    constexpr static uint64_t CACHE_LINE_NUM =
-        CACHE_SIZE / CACHE_LINE_SIZE; // Cache line 16
-
-    constexpr static uint64_t CACHE_LINE_OFFSET_BITS = 4; // 2 ^ 4 = 16
-    constexpr static uint64_t CACHE_INDEX_BITS = 4;       // 2 ^ 4 = 16
-    constexpr static uint64_t CACHE_OFFSET_MASK =
-        (1 << CACHE_LINE_OFFSET_BITS) - 1; // 0
+    constexpr static uint64_t CACHE_LINE_SIZE = CacheGeometry::LINE_SIZE;
+    constexpr static uint64_t CACHE_LINE_NUM = CacheGeometry::LINE_NUM;
+    constexpr static uint64_t CACHE_LINE_OFFSET_BITS =
+        CacheGeometry::LINE_OFFSET_BITS;
+    constexpr static uint64_t CACHE_INDEX_BITS = CacheGeometry::INDEX_BITS;
+    constexpr static uint64_t CACHE_OFFSET_MASK = CacheGeometry::OFFSET_MASK;
 
     typedef struct CacheLine {
         uint32_t tag = 0;                          // Tag bits
@@ -59,15 +73,12 @@ public:
 
 class D_Cache : public Device {
 private:
-    constexpr static uint64_t CACHE_SIZE = 256;     // Cache Size 256KB
-    constexpr static uint64_t CACHE_LINE_SIZE = 16; // CacheLine Size 16KB
-    constexpr static uint64_t CACHE_LINE_NUM =
-        CACHE_SIZE / CACHE_LINE_SIZE; // Cache line 16
-
-    constexpr static uint64_t CACHE_LINE_OFFSET_BITS = 4; // 2 ^ 4 = 16
-    constexpr static uint64_t CACHE_INDEX_BITS = 4;       // 2 ^ 4 = 16
-    constexpr static uint64_t CACHE_OFFSET_MASK =
-        (1 << CACHE_LINE_OFFSET_BITS) - 1; // 0
+    constexpr static uint64_t CACHE_LINE_SIZE = CacheGeometry::LINE_SIZE;
+    constexpr static uint64_t CACHE_LINE_NUM = CacheGeometry::LINE_NUM;
+    constexpr static uint64_t CACHE_LINE_OFFSET_BITS =
+        CacheGeometry::LINE_OFFSET_BITS;
+    constexpr static uint64_t CACHE_INDEX_BITS = CacheGeometry::INDEX_BITS;
+    constexpr static uint64_t CACHE_OFFSET_MASK = CacheGeometry::OFFSET_MASK;
 
     typedef struct CacheLine {
         uint32_t tag = 0;                          // Tag bits
