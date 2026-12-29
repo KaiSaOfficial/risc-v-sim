@@ -447,11 +447,152 @@ TEST(write_back_to_ram_after_eviction) {
 TEST(unmapped_addresses_fault) {
     // Read and write outside every registered region must fault.
     std::vector<uint32_t> prog = {
-        lui(A0, 0x40000), // 0x4000_0000, not mapped
+        lui(A0, 0x50000), // 0x5000_0000, not mapped
         lw(A1, A0, 0),
         enc_ebreak(),
     };
     RUN_PROGRAM(prog);
     EXPECT_EQ(cpu.state.state, CPU_ABORT);
     EXPECT_EQ(cpu.state.halt_ret, (uint32_t)LoadAccessFault);
+}
+
+// ---------------------------------------------------------------------------
+// DMA controller
+// ---------------------------------------------------------------------------
+TEST(dma_mem_to_mem_copy) {
+    // Store a word in RAM, DMA-copy it to RAM_Base + 0x100 and read it back.
+    std::vector<uint32_t> prog = {
+        lui(T0, 0x10000),        // t0 = RAM_Base
+        addi(T1, ZERO, 0x2a),    // t1 = 0x2a
+        sw(T1, T0, 0),           // RAM[0] = 0x2a
+
+        lui(T2, 0x40000),        // t2 = DMA_Base
+        sw(T0, T2, 0x08),        // SRC = RAM_Base
+        addi(T3, T0, 0x100),     // t3 = RAM_Base + 0x100
+        sw(T3, T2, 0x0c),        // DST = RAM_Base + 0x100
+        addi(T4, ZERO, 4),       // t4 = 4 bytes
+        sw(T4, T2, 0x10),        // LEN = 4
+        addi(T5, ZERO, 1),       // t5 = START
+        sw(T5, T2, 0x00),        // CTRL = START
+
+        lw(A0, T3, 0),           // read the destination
+        lw(A1, T2, 0x04),        // read STATUS
+        enc_ebreak(),
+    };
+    RUN_PROGRAM(prog);
+    EXPECT_EQ(cpu.get_reg(A0), 0x2au);
+    EXPECT_EQ(cpu.get_reg(A1), (uint32_t)DMA_STATUS_DONE);
+}
+
+TEST(dma_copies_many_bytes) {
+    // Copy 32 bytes (one full cache line) and verify both ends.
+    std::vector<uint32_t> prog = {
+        lui(T0, 0x10000),        // t0 = RAM_Base
+        lui(T2, 0x40000),        // t2 = DMA_Base
+
+        // Write a few words at RAM_Base + 0x200 .. + 0x20c.
+        addi(T1, ZERO, 0x11),
+        sw(T1, T0, 0x200),
+        addi(T1, ZERO, 0x22),
+        sw(T1, T0, 0x204),
+        addi(T1, ZERO, 0x33),
+        sw(T1, T0, 0x208),
+        addi(T1, ZERO, 0x44),
+        sw(T1, T0, 0x20c),
+
+        addi(T3, T0, 0x200),     // src = RAM_Base + 0x200
+        sw(T3, T2, 0x08),        // SRC
+        addi(T4, T0, 0x300),     // dst = RAM_Base + 0x300
+        sw(T4, T2, 0x0c),        // DST
+        addi(T5, ZERO, 16),      // len = 16 bytes
+        sw(T5, T2, 0x10),        // LEN
+        addi(T6, ZERO, 1),       // start
+        sw(T6, T2, 0x00),        // CTRL
+
+        lw(A0, T4, 0),
+        lw(A1, T4, 4),
+        lw(A2, T4, 8),
+        lw(A3, T4, 12),
+        lw(A4, T2, 0x04),        // STATUS
+        enc_ebreak(),
+    };
+    RUN_PROGRAM(prog);
+    EXPECT_EQ(cpu.get_reg(A0), 0x11u);
+    EXPECT_EQ(cpu.get_reg(A1), 0x22u);
+    EXPECT_EQ(cpu.get_reg(A2), 0x33u);
+    EXPECT_EQ(cpu.get_reg(A3), 0x44u);
+    EXPECT_EQ(cpu.get_reg(A4), (uint32_t)DMA_STATUS_DONE);
+}
+
+TEST(dma_sees_dirty_cache_line) {
+    // The CPU writes into a cache line (dirty in D-cache, not yet in RAM).
+    // The DMA must observe that value because it goes through the Bus, not RAM.
+    std::vector<uint32_t> prog = {
+        lui(T0, 0x10000),        // t0 = RAM_Base
+        lui(T1, 0x12345),
+        addi(T1, T1, 0x678),     // t1 = 0x1234_5678
+        sw(T1, T0, 0),           // dirty line in D-cache
+        lui(T2, 0x40000),        // t2 = DMA_Base
+        sw(T0, T2, 0x08),        // SRC
+        addi(T3, T0, 0x100),
+        sw(T3, T2, 0x0c),        // DST
+        addi(T4, ZERO, 4),
+        sw(T4, T2, 0x10),        // LEN
+        addi(T5, ZERO, 1),
+        sw(T5, T2, 0x00),        // CTRL = START
+        lw(A0, T3, 0),           // should see the dirty CPU value
+        enc_ebreak(),
+    };
+    RUN_PROGRAM(prog);
+    EXPECT_EQ(cpu.get_reg(A0), 0x12345678u);
+}
+
+TEST(dma_zero_length_completes) {
+    // LEN == 0 performs no accesses and still reports DONE.
+    std::vector<uint32_t> prog = {
+        lui(T2, 0x40000),        // t2 = DMA_Base
+        addi(T0, ZERO, 0),
+        sw(T0, T2, 0x10),        // LEN = 0
+        addi(T1, ZERO, 1),
+        sw(T1, T2, 0x00),        // CTRL = START
+        lw(A0, T2, 0x04),        // STATUS
+        enc_ebreak(),
+    };
+    RUN_PROGRAM(prog);
+    EXPECT_EQ(cpu.get_reg(A0), (uint32_t)DMA_STATUS_DONE);
+}
+
+TEST(dma_unmapped_address_sets_error) {
+    // SRC in an unmapped region: the bus access faults and the controller
+    // reports an error instead of crashing the emulator.
+    std::vector<uint32_t> prog = {
+        lui(T2, 0x40000),        // t2 = DMA_Base
+        lui(T3, 0x50000),        // t3 = 0x5000_0000 (unmapped)
+        sw(T3, T2, 0x08),        // SRC
+        addi(T4, ZERO, 4),
+        sw(T4, T2, 0x10),        // LEN
+        addi(T5, ZERO, 1),
+        sw(T5, T2, 0x00),        // CTRL = START
+        lw(A0, T2, 0x04),        // STATUS
+        enc_ebreak(),
+    };
+    RUN_PROGRAM(prog);
+    EXPECT_EQ(cpu.get_reg(A0), (uint32_t)DMA_STATUS_ERROR);
+}
+
+TEST(dma_rejects_own_mmio_range) {
+    // A source inside the DMA window would re-enter the controller from inside
+    // the transfer, so the controller refuses the request.
+    std::vector<uint32_t> prog = {
+        lui(T2, 0x40000),        // t2 = DMA_Base
+        sw(T2, T2, 0x08),        // SRC = DMA_Base
+        addi(T3, ZERO, 4),
+        sw(T3, T2, 0x10),        // LEN
+        addi(T4, ZERO, 1),
+        sw(T4, T2, 0x00),        // CTRL = START
+        lw(A0, T2, 0x04),        // STATUS
+        enc_ebreak(),
+    };
+    RUN_PROGRAM(prog);
+    EXPECT_EQ(cpu.get_reg(A0), (uint32_t)DMA_STATUS_ERROR);
 }

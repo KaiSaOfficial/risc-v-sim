@@ -57,6 +57,50 @@ Each line goes to stderr and shows the pc, the raw instruction word, the decoded
 0x08000008: 00b50633  add      a2   <- 0x00000011
 ```
 
+## Memory map
+
+| Region | Base | Size | Notes |
+|---|---|---|---|
+| FLASH | `0x0800_0000` | 1 MB | ROM, PC starts here |
+| RAM | `0x1000_0000` | 32 KB | behind the write-back D-cache |
+| UART | `0x2000_0000` | 32 KB | CTRL +0x0, TX +0x4, RX +0xC |
+| GPIO | `0x3000_0000` | 32 KB | reserved, not implemented |
+| DMA | `0x4000_0000` | 32 KB | memory-to-memory controller |
+
+## DMA controller
+
+A simple memory-to-memory DMA controller at `0x4000_0000`.
+
+| Offset | Name | Access | Meaning |
+|---|---|---|---|
+| `+0x00` | `CTRL` | WO | write bit 0 to start a transfer |
+| `+0x04` | `STATUS` | RO | bit 0 busy, bit 1 done, bit 2 error |
+| `+0x08` | `SRC` | RW | source address |
+| `+0x0C` | `DST` | RW | destination address |
+| `+0x10` | `LEN` | RW | transfer length in bytes |
+
+A transfer runs synchronously when `CTRL` is written with `START`: the controller
+reads every byte from `SRC` and writes it to `DST` through the bus, so the
+write-back D-cache stays coherent and the CPU sees the same data.
+
+```c
+#define DMA_CTRL    (DMA + 0x00)
+#define DMA_STATUS  (DMA + 0x04)
+#define DMA_SRC     (DMA + 0x08)
+#define DMA_DST     (DMA + 0x0C)
+#define DMA_LEN     (DMA + 0x10)
+
+*(volatile uint32_t *)DMA_SRC = src;
+*(volatile uint32_t *)DMA_DST = dst;
+*(volatile uint32_t *)DMA_LEN = nbytes;
+*(volatile uint32_t *)DMA_CTRL = 1;  // start
+while (*(volatile uint32_t *)DMA_STATUS & 1) { }
+```
+
+`LEN == 0` completes immediately with `STATUS = DONE`. A bus fault on either
+address, or an address inside the DMA's own MMIO window, sets the `ERROR` bit
+instead of trapping the CPU.
+
 ## Todo!
 We want to support interrupt and optimize the BootLoader. After that, we may implement more peripherals like GPIO, Serial, SPI and IIC.
 
