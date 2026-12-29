@@ -19,11 +19,27 @@
 #define GPIO_Base 0x3000'0000u
 #define GPIO_Size 0x0000'8000u
 
+#define DMA_Base 0x4000'0000u
+#define DMA_Size 0x0000'8000u
+
 #define OK 0
 #define LoadAccessFault -1
 #define StoreAMOAccessFault -2
 #define IllegalInstruction -3
 #define IOError -4
+
+// A bus master can initiate reads and writes on the bus. It is implemented
+// by Bus and injected into devices that need to move data on their own
+// (DMA, NPU, ...). Going through Bus (rather than a RAM pointer) is what
+// keeps the write-back D-cache coherent.
+class BusMaster {
+public:
+    virtual ~BusMaster(void) = default;
+
+    virtual uint64_t read(uint64_t addr, uint8_t size, uint64_t *values) = 0;
+
+    virtual uint64_t write(uint64_t addr, uint8_t size, uint64_t values) = 0;
+};
 
 // Base class for all memory-mapped devices on the bus.
 class Device {

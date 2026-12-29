@@ -6,11 +6,13 @@ Bus::Bus()
     : rom(std::make_unique<ROM>()),
       ram(std::make_unique<RAM>()),
       dcache(std::make_unique<D_Cache>(ram.get())),
-      uart(std::make_unique<UART>()) {
+      uart(std::make_unique<UART>()),
+      dma(std::make_unique<DMA>(this)) {
     // Register memory-mapped regions: adding a device is one line.
     this->devices.push_back({FLASH_Base, FLASH_Size, rom.get()});
     this->devices.push_back({RAM_Base, RAM_Size, dcache.get()});
     this->devices.push_back({UART_Base, UART_Size, uart.get()});
+    this->devices.push_back({DMA_Base, DMA_Size, dma.get()});
 
     Log("Bus");
 }

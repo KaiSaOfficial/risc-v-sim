@@ -5,12 +5,13 @@
 #include <vector>
 
 #include "device/device.h"
+#include "device/dma.h"
 #include "device/ram.h"
 #include "device/rom.h"
 #include "device/uart.h"
 #include "memory/cache.h"
 
-class Bus {
+class Bus : public BusMaster {
 private:
     // One entry per memory-mapped region: [base, base + size).
     struct DeviceEntry {
@@ -23,6 +24,7 @@ private:
     std::unique_ptr<RAM> ram;
     std::unique_ptr<D_Cache> dcache;
     std::unique_ptr<UART> uart;
+    std::unique_ptr<DMA> dma;
 
     std::vector<DeviceEntry> devices;
 
@@ -40,10 +42,11 @@ public:
         return this->dcache->get_stats();
     }
 
-    uint64_t read(const uint64_t addr, const uint8_t size, uint64_t *values);
+    uint64_t read(const uint64_t addr, const uint8_t size,
+                  uint64_t *values) override;
 
     uint64_t write(const uint64_t addr, const uint8_t size,
-                   const uint64_t values);
+                   const uint64_t values) override;
 
     ~Bus() = default;
 };
