@@ -52,6 +52,10 @@ public:
     virtual uint64_t write(const uint64_t addr, const uint8_t size,
                            const uint64_t values) = 0;
 
+    // Level-triggered interrupt line driven by this device. The bus ORs all
+    // lines together and the CPU samples the result into mip.MEIP.
+    virtual bool irq_pending(void) const { return false; }
+
     // Bulk transfers used by the caches to fill or flush a whole line in one
     // call instead of one byte at a time. The default implementation falls
     // back to byte-wide accesses, so devices only override them when they can

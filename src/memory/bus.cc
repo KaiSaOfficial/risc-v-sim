@@ -44,3 +44,12 @@ uint64_t Bus::write(const uint64_t addr, const uint8_t size,
     }
     return dev->write(addr, size, values);
 }
+
+bool Bus::irq_pending(void) const {
+    for (const DeviceEntry &entry : this->devices) {
+        if (entry.dev->irq_pending()) {
+            return true;
+        }
+    }
+    return false;
+}

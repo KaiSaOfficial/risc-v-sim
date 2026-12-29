@@ -3,7 +3,8 @@
 #include "utils/debug.h"
 
 DMA::DMA(BusMaster *master)
-    : master(master), src(0), dst(0), len(0), status(0) {
+    : master(master), src(0), dst(0), len(0), status(0), irq_en(false),
+      irq_line(false) {
     if (this->master == nullptr) {
         Error("DMA: null bus master");
     }
@@ -62,6 +63,8 @@ uint64_t DMA::read(const uint64_t addr, const uint8_t size, uint64_t *values) {
     switch (offset) {
         case DMA_REG_STATUS:
             value = this->status;
+            // Reading STATUS acknowledges the interrupt so the line drops.
+            this->irq_line = false;
             break;
         case DMA_REG_SRC:
             value = this->src;
@@ -92,9 +95,14 @@ uint64_t DMA::write(const uint64_t addr, const uint8_t size,
 
     switch (offset) {
         case DMA_REG_CTRL:
+            this->irq_en = (values & DMA_CTRL_IRQ_EN) != 0;
             if (values & DMA_CTRL_START) {
                 this->status = DMA_STATUS_BUSY;
+                this->irq_line = false;
                 this->start_transfer();
+                if (this->irq_en) {
+                    this->irq_line = true;
+                }
             }
             break;
         case DMA_REG_SRC:

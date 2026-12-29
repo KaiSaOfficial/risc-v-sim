@@ -48,6 +48,9 @@ public:
     uint64_t write(const uint64_t addr, const uint8_t size,
                    const uint64_t values) override;
 
+    // True when any device on the bus is asserting its interrupt line.
+    bool irq_pending(void) const;
+
     ~Bus() = default;
 };
 
