@@ -73,8 +73,8 @@ A simple memory-to-memory DMA controller at `0x4000_0000`.
 
 | Offset | Name | Access | Meaning |
 |---|---|---|---|
-| `+0x00` | `CTRL` | WO | write bit 0 to start a transfer |
-| `+0x04` | `STATUS` | RO | bit 0 busy, bit 1 done, bit 2 error |
+| `+0x00` | `CTRL` | WO | bit 0 start a transfer, bit 1 enable completion IRQ |
+| `+0x04` | `STATUS` | RO | bit 0 busy, bit 1 done, bit 2 error; reading acks the IRQ |
 | `+0x08` | `SRC` | RW | source address |
 | `+0x0C` | `DST` | RW | destination address |
 | `+0x10` | `LEN` | RW | transfer length in bytes |
@@ -101,6 +101,63 @@ while (*(volatile uint32_t *)DMA_STATUS & 1) { }
 address, or an address inside the DMA's own MMIO window, sets the `ERROR` bit
 instead of trapping the CPU.
 
+## Traps, interrupts and privilege
+
+The core implements machine mode (`M`), with supervisor/user modes present in
+`mstatus.MPP` only. Privilege level is tracked in `priv` (reset to `M`).
+
+CSRs implemented (unimplemented addresses read as zero and ignore writes):
+
+| CSR | Address | Notes |
+|---|---|---|
+| `mstatus` | `0x300` | only `MIE` (bit 3), `MPIE` (bit 7), `MPP` (bits 11:12) |
+| `misa` | `0x301` | read-only, reports `RV32IM` |
+| `mie` | `0x304` | `MSIP`, `MTIP`, `MEIP` enable bits |
+| `mtvec` | `0x305` | direct (mode 0) or vectored (mode 1) |
+| `mscratch` | `0x340` | general scratch register |
+| `mepc` | `0x341` | trap return pc (low two bits masked) |
+| `mcause` | `0x342` | cause code; bit 31 set for interrupts |
+| `mtval` | `0x343` | faulting address / instruction word |
+| `mip` | `0x344` | `MSIP` writable; `MTIP`/`MEIP` driven by hardware |
+
+Instructions: `csrrw/csrrs/csrrc/csrrwi/csrrsi/csrrci`, `ecall`, `mret`
+(plus the existing `ebreak`).
+
+### Trap flow
+
+On an exception or interrupt the CPU:
+
+1. writes the faulting `pc` to `mepc`, the cause to `mcause`, and the extra
+   value to `mtval`;
+2. copies `mstatus.MIE` into `MPIE`, clears `MIE`, records the previous
+   privilege in `MPP`, and switches to `M`;
+3. jumps to `mtvec` (direct mode) or `mtvec + 4 * cause` (vectored mode).
+
+`mret` restores `MIE` from `MPIE`, returns to `MPP`, and jumps to `mepc`.
+If `mtvec` is still zero when a trap occurs, the emulator keeps the legacy
+behaviour and aborts (`CPU_ABORT`) with the cause in `halt_ret`.
+
+Exception causes follow the spec: `0` misaligned fetch, `2` illegal
+instruction, `5` load access fault, `7` store access fault, `8/9/11`
+`ecall` from U/S/M. Interrupts are sampled at every instruction boundary and
+prioritised as `MEI` (11) > `MSI` (3) > `MTI` (7). An interrupt is enabled
+when `mstatus.MIE` is set (or when running below `M` mode).
+
+### Interrupt sources
+
+- **Machine software interrupt** (`mip.MSIP`, bit 3): raised by writing
+  `mip` with bit 3 set. The handler clears it by writing `mip` with bit 3
+  clear.
+- **Machine external interrupt** (`mip.MEIP`, bit 11): level-triggered OR of
+  all device `irq_pending()` lines. The DMA controller raises it when a
+  transfer completes with `CTRL.IRQ_EN` set; reading `STATUS` acknowledges
+  the line. (A timer/`MTIP` source is reserved but not implemented.)
+
+```c
+// enable MEIP, then start a DMA transfer with IRQ_EN
+*(volatile uint32_t *)DMA_CTRL = 0x3;  // START | IRQ_EN
+```
+
 ## Todo!
-We want to support interrupt and optimize the BootLoader. After that, we may implement more peripherals like GPIO, Serial, SPI and IIC.
+We want to optimize the BootLoader and add a timer interrupt source (`MTIP`). After that, we may implement more peripherals like GPIO, Serial, SPI and IIC.
 

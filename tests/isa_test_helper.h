@@ -53,6 +53,34 @@ static inline uint32_t enc_j(int32_t imm, uint32_t rd) {
 
 static inline uint32_t enc_ebreak(void) { return 0x00100073u; }
 
+// CSR / environment instruction constructors --------------------------------
+// funct3: 1=csrrw 2=csrrs 3=csrrc 5=csrrwi 6=csrrsi 7=csrrci
+static inline uint32_t enc_csr(uint32_t csr, uint32_t rs1, uint32_t funct3,
+                               uint32_t rd) {
+    return (csr << 20) | (rs1 << 15) | (funct3 << 12) | (rd << 7) | 0x73u;
+}
+static inline uint32_t csrrw(uint32_t rd, uint32_t csr, uint32_t rs1) {
+    return enc_csr(csr, rs1, 1, rd);
+}
+static inline uint32_t csrrs(uint32_t rd, uint32_t csr, uint32_t rs1) {
+    return enc_csr(csr, rs1, 2, rd);
+}
+static inline uint32_t csrrc(uint32_t rd, uint32_t csr, uint32_t rs1) {
+    return enc_csr(csr, rs1, 3, rd);
+}
+static inline uint32_t csrrwi(uint32_t rd, uint32_t csr, uint32_t zimm) {
+    return enc_csr(csr, zimm, 5, rd);
+}
+static inline uint32_t csrrsi(uint32_t rd, uint32_t csr, uint32_t zimm) {
+    return enc_csr(csr, zimm, 6, rd);
+}
+static inline uint32_t csrrci(uint32_t rd, uint32_t csr, uint32_t zimm) {
+    return enc_csr(csr, zimm, 7, rd);
+}
+static inline uint32_t enc_ecall(void) { return 0x00000073u; }
+static inline uint32_t enc_mret(void) { return 0x30200073u; }
+static inline uint32_t enc_nop(void) { return 0x00000013u; }
+
 // Common instruction constructors -------------------------------------------
 static inline uint32_t addi(uint32_t rd, uint32_t rs1, int32_t imm) {
     return enc_i(imm, rs1, 0, rd);
